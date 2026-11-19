@@ -3,12 +3,34 @@ import Foundation
 /// Правило нагадування як просте значення — для планувальника, який не торкається SwiftData.
 nonisolated struct ReminderRuleSnapshot: Equatable, Sendable {
     let id: UUID
+    let kind: ReminderKind
     let condition: ReminderCondition
+    /// Для «через певний час».
     let amount: Int
     let unit: ReminderUnit
+    /// Для «у певний час».
+    let hour: Int
+    let minute: Int
+    let weekdays: ReminderWeekdays
     let repeats: Bool
     /// Коли правило створили чи востаннє змінили (див. `ReminderRule.editedAt`).
     let editedAt: Date
+
+    /// Поля іншого типу правила мають ті самі значення за замовчуванням, що й у `ReminderRule`.
+    init(id: UUID, kind: ReminderKind = .afterDuration, condition: ReminderCondition, amount: Int = 1,
+         unit: ReminderUnit = .hours, hour: Int = 9, minute: Int = 0, weekdays: ReminderWeekdays = .all,
+         repeats: Bool, editedAt: Date) {
+        self.id = id
+        self.kind = kind
+        self.condition = condition
+        self.amount = amount
+        self.unit = unit
+        self.hour = hour
+        self.minute = minute
+        self.weekdays = weekdays
+        self.repeats = repeats
+        self.editedAt = editedAt
+    }
 }
 
 /// Перемикач із правилами як просте значення — для планувальника.
@@ -30,7 +52,8 @@ extension ReminderSwitchSnapshot {
             // Видалене, але ще не збережене правило може лишатися в `rules` — його не плануємо.
             rules: (item.rules ?? []).filter { !$0.isDeleted }.map { rule in
                 ReminderRuleSnapshot(
-                    id: rule.uuid, condition: rule.condition, amount: rule.amount, unit: rule.unit,
+                    id: rule.uuid, kind: rule.kind, condition: rule.condition, amount: rule.amount,
+                    unit: rule.unit, hour: rule.hour, minute: rule.minute, weekdays: rule.weekdays,
                     repeats: rule.repeats, editedAt: rule.editedAt
                 )
             }
@@ -89,15 +112,23 @@ nonisolated enum ReminderPlanner {
     /// Через скільки після зміни правила приходить запізніле нагадування.
     static let lateDelay: TimeInterval = 60
 
+    /// На скільки календарних днів наперед плануються правила «у певний час».
+    static let atTimeWindowDays = 7
+
     /// Нагадування всіх правил усіх перемикачів, пізніші за `now`; якщо їх більше за `limit` —
     /// найраніші. Хвилини й години відраховуються абсолютним часом, дні — календарем
     /// (та сама година на годиннику в поясі `calendar`). Якщо перше нагадування настало не пізніше,
     /// ніж правило створили чи змінили, — «запізніле правило»: перше нагадування через 1 хв після
-    /// зміни правила, а в тексті — фактичний прожитий час.
+    /// зміни правила, а в тексті — фактичний прожитий час. Правила «у певний час» — див. `atTimeReminders`.
     static func plan(for switches: [ReminderSwitchSnapshot], now: Date = .now,
                      calendar: Calendar = .current) -> [PlannedReminder] {
         let reminders = switches.flatMap { item in
-            item.rules.flatMap { rule in reminders(for: rule, of: item, calendar: calendar) }
+            item.rules.flatMap { rule in
+                switch rule.kind {
+                case .afterDuration: reminders(for: rule, of: item, calendar: calendar)
+                case .atTime: atTimeReminders(for: rule, of: item, now: now, calendar: calendar)
+                }
+            }
         }
         return Array(
             reminders
@@ -107,7 +138,7 @@ nonisolated enum ReminderPlanner {
         )
     }
 
-    /// Перше нагадування правила й повтори, без огляду на `now`.
+    /// Перше нагадування правила «через певний час» і повтори, без огляду на `now`.
     private static func reminders(for rule: ReminderRuleSnapshot, of item: ReminderSwitchSnapshot,
                                   calendar: Calendar) -> [PlannedReminder] {
         guard (1...maxAmount).contains(rule.amount), applies(rule.condition, isOn: item.isOn) else { return [] }
@@ -143,6 +174,82 @@ nonisolated enum ReminderPlanner {
                 payload: payload
             )
         }
+    }
+
+    /// Нагадування правила «у певний час»: збіги T у найближчі 7 календарних днів (`now < T ≤ now + 7 днів`)
+    /// з повторами. Збіг — мить, коли годинник у поясі `calendar` показує `hour`:`minute` в обраний день;
+    /// якщо такого часу немає (перехід на літній час) — перший момент після пропуску, якщо він повторюється
+    /// (перехід на зимовий) — перше входження. Повтори вже минулого збігу ще плануються, якщо після нього
+    /// перемикач не перемикали. Збіг, раніший за зміну правила, пропускається разом із повторами;
+    /// «запізнілого правила» тут немає. Дати ≤ `now` відкидає `plan`.
+    private static func atTimeReminders(for rule: ReminderRuleSnapshot, of item: ReminderSwitchSnapshot,
+                                        now: Date, calendar: Calendar) -> [PlannedReminder] {
+        guard (0...23).contains(rule.hour), (0...59).contains(rule.minute),
+              !rule.weekdays.intersection(.all).isEmpty,
+              applies(rule.condition, isOn: item.isOn),
+              let windowEnd = calendar.date(byAdding: .day, value: atTimeWindowDays, to: now)
+        else { return [] }
+
+        let count = rule.repeats ? repeatCount : 1
+        // Найраніший збіг, повтор якого ще може бути після `now`.
+        let earliest = now.addingTimeInterval(-Double((count - 1) * repeatIntervalMinutes) * 60)
+        let time = DateComponents(hour: rule.hour, minute: rule.minute, second: 0)
+        let title = ReminderFormatting.title(icon: item.icon, name: item.name)
+        let body = ReminderFormatting.atTimeBody(condition: rule.condition, isOn: item.isOn)
+        let payload = ReminderPayload(switchID: item.id, wasOn: item.isOn)
+
+        var result: [PlannedReminder] = []
+        var day = calendar.startOfDay(for: earliest)
+        while day <= windowEnd {
+            if let match = match(of: rule, on: day, time: time, calendar: calendar),
+               rule.weekdays.contains(ReminderWeekdays(calendarWeekday: calendar.component(.weekday, from: day))),
+               match >= earliest, match <= windowEnd, match >= rule.editedAt {
+                // Перемкнули о T чи пізніше — повтори цього збігу вже ні до чого.
+                let isSilenced = item.lastToggledAt.map { $0 >= match } ?? false
+                for index in 0..<(isSilenced ? 1 : count) {
+                    result.append(PlannedReminder(
+                        id: "reminder.\(item.id.uuidString).\(rule.id.uuidString)."
+                            + "\(Int(match.timeIntervalSince1970)).\(index)",
+                        date: match.addingTimeInterval(Double(index * repeatIntervalMinutes) * 60),
+                        title: title,
+                        body: body,
+                        payload: payload
+                    ))
+                }
+            }
+            // Наступна доба — від її початку: додавання дня до початку, зсунутого переведенням годинника,
+            // могло б дати не початок доби.
+            guard let dayLater = calendar.date(byAdding: .day, value: 1, to: day),
+                  calendar.startOfDay(for: dayLater) > day
+            else { break }
+            day = calendar.startOfDay(for: dayLater)
+        }
+        return result
+    }
+
+    /// Мить, коли годинник у добу, що починається о `day`, показує час правила. `.nextTime` дає кінець
+    /// пропуску, `.first` — перше з двох входжень. Пропуск на пів години (острів Лорд-Хау: 02:00 → 02:30)
+    /// `nextDate` проскакує на наступну добу — тоді збіг — сам перехід, якщо час правила в цьому пропуску.
+    private static func match(of rule: ReminderRuleSnapshot, on day: Date, time: DateComponents,
+                              calendar: Calendar) -> Date? {
+        if let match = calendar.nextDate(after: day.addingTimeInterval(-1), matching: time,
+                                         matchingPolicy: .nextTime, repeatedTimePolicy: .first),
+           calendar.isDate(match, inSameDayAs: day) {
+            return match
+        }
+        let zone = calendar.timeZone
+        guard let transition = zone.nextDaylightSavingTimeTransition(after: day.addingTimeInterval(-1)),
+              calendar.isDate(transition, inSameDayAs: day)
+        else { return nil }
+        // Пропуск — час на годиннику від переходу за старим зміщенням до переходу за новим.
+        let secondsPerDay = 86_400
+        func clockSeconds(offset: Int) -> Int {
+            ((Int(transition.timeIntervalSince1970) + offset) % secondsPerDay + secondsPerDay) % secondsPerDay
+        }
+        let gapStart = clockSeconds(offset: zone.secondsFromGMT(for: transition.addingTimeInterval(-1)))
+        let gapEnd = clockSeconds(offset: zone.secondsFromGMT(for: transition))
+        let ruleSeconds = rule.hour * 3600 + rule.minute * 60
+        return gapStart < gapEnd && (gapStart..<gapEnd).contains(ruleSeconds) ? transition : nil
     }
 
     private static func applies(_ condition: ReminderCondition, isOn: Bool) -> Bool {

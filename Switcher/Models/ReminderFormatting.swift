@@ -1,7 +1,7 @@
 import Foundation
 
-/// Тексти нагадувань: сповіщення («🔥 Газ горить», «Увімкнено вже 30 хв») і рядок правила
-/// на екрані перемикача («Через 30 хв, коли увімкнено · повтор»).
+/// Тексти нагадувань: сповіщення («🔥 Газ горить», «Увімкнено вже 30 хв», «Досі увімкнено») і рядок
+/// правила на екрані перемикача («Через 30 хв, коли увімкнено · повтор», «О 22:00 щодня, коли вимкнено»).
 nonisolated enum ReminderFormatting {
     /// Заголовок: «<емодзі> <назва>».
     static func title(icon: SwitchIcon, name: String) -> String {
@@ -16,6 +16,16 @@ nonisolated enum ReminderFormatting {
         case .always: "Не перемикали вже"
         }
         return "\(prefix) \(elapsed)"
+    }
+
+    /// Текст сповіщення правила «у певний час»: «Досі увімкнено» чи «Досі вимкнено» для умови,
+    /// «Зараз увімкнено» чи «Зараз вимкнено» для «завжди» — за станом `isOn` при плануванні.
+    static func atTimeBody(condition: ReminderCondition, isOn: Bool) -> String {
+        switch condition {
+        case .on: "Досі увімкнено"
+        case .off: "Досі вимкнено"
+        case .always: isOn ? "Зараз увімкнено" : "Зараз вимкнено"
+        }
     }
 
     /// Прожитий час для правил у хвилинах і годинах: «45 хв», «2 год», «2 год 10 хв». Хвилини понад 60
@@ -90,5 +100,49 @@ nonisolated enum ReminderFormatting {
                                       repeats: Bool) -> String {
         ruleSummary(condition: condition, amount: amount, unit: unit, repeats: repeats)
             .replacingOccurrences(of: " · ", with: "\u{00A0}·\u{00A0}")
+    }
+
+    /// Рядок правила «у певний час»: «О 22:00 щодня, коли вимкнено», «Об 11:00 у будні»,
+    /// «О 09:00 у пн, ср, пт · повтор», «О 09:00, дні не вибрано». «Завжди» — без доповнення.
+    static func ruleSummary(condition: ReminderCondition, hour: Int, minute: Int, weekdays: ReminderWeekdays,
+                            repeats: Bool) -> String {
+        let preposition = hour == 11 ? "Об" : "О"
+        let time = twoDigits(hour) + ":" + twoDigits(minute)
+        let when = switch condition {
+        case .on: ", коли увімкнено"
+        case .off: ", коли вимкнено"
+        case .always: ""
+        }
+        return "\(preposition) \(time)\(days(weekdays))\(when)" + (repeats ? " · повтор" : "")
+    }
+
+    /// Видимий текст рядка правила «у певний час»: нерозривні пробіли навколо «·», як для «через певний час».
+    static func ruleSummaryForDisplay(condition: ReminderCondition, hour: Int, minute: Int,
+                                      weekdays: ReminderWeekdays, repeats: Bool) -> String {
+        ruleSummary(condition: condition, hour: hour, minute: minute, weekdays: weekdays, repeats: repeats)
+            .replacingOccurrences(of: " · ", with: "\u{00A0}·\u{00A0}")
+    }
+
+    /// Скорочення днів у порядку з понеділка.
+    private static let dayAbbreviations: [(ReminderWeekdays, String)] = [
+        (.monday, "пн"), (.tuesday, "вт"), (.wednesday, "ср"), (.thursday, "чт"),
+        (.friday, "пт"), (.saturday, "сб"), (.sunday, "нд")
+    ]
+
+    /// « щодня», « у будні», « у вихідні», « у пн, ср, пт» або «, дні не вибрано». Біти поза 7 днями
+    /// ігноруються.
+    private static func days(_ weekdays: ReminderWeekdays) -> String {
+        let weekdays = weekdays.intersection(.all)
+        return switch weekdays {
+        case []: ", дні не вибрано"
+        case .all: " щодня"
+        case .workdays: " у будні"
+        case .weekend: " у вихідні"
+        default: " у " + dayAbbreviations.filter { weekdays.contains($0.0) }.map(\.1).joined(separator: ", ")
+        }
+    }
+
+    private static func twoDigits(_ number: Int) -> String {
+        number < 10 ? "0\(number)" : "\(number)"
     }
 }

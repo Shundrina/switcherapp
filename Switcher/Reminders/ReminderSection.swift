@@ -40,12 +40,8 @@ struct ReminderSection: View {
 
     /// На великих розмірах шрифту — без дзвіночка й шеврона: уся ширина рядка для тексту.
     private func ruleRow(_ rule: ReminderRule) -> some View {
-        let summary = ReminderFormatting.ruleSummary(
-            condition: rule.condition, amount: rule.amount, unit: rule.unit, repeats: rule.repeats
-        )
-        let visibleSummary = ReminderFormatting.ruleSummaryForDisplay(
-            condition: rule.condition, amount: rule.amount, unit: rule.unit, repeats: rule.repeats
-        )
+        let summary = rule.summary
+        let visibleSummary = rule.summaryForDisplay
         let isLarge = typeSize.isAccessibilitySize
         return Button {
             editorTarget = .existing(rule)
