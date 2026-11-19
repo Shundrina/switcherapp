@@ -38,7 +38,17 @@ final class AppServices {
 
 /// Делегат застосунку: при запуску підключає нагадування й приймає відповіді на сповіщення.
 final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
-    let services = AppServices(launchOptions: .current)
+    let services: AppServices
+
+    init(services: AppServices) {
+        self.services = services
+        super.init()
+    }
+
+    /// Для `@UIApplicationDelegateAdaptor`: сервіси за аргументами запуску.
+    override convenience init() {
+        self.init(services: AppServices(launchOptions: .current))
+    }
 
     func application(
         _ application: UIApplication,
@@ -53,27 +63,28 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         return true
     }
 
+    // Обидва методи делегата — на головному акторі, не `nonisolated`: UIKit викликає їх у формі
+    // з обробником завершення, а Swift кличе цей обробник там, де закінчився async-метод. UIKit
+    // вимагає головного потоку: виклик з фонового потоку зупиняє застосунок (так падала «Перемкнути»).
+
     /// Застосунок відкритий — сповіщення все одно показується банером.
-    nonisolated func userNotificationCenter(
+    func userNotificationCenter(
         _ center: UNUserNotificationCenter,
         willPresent notification: UNNotification
     ) async -> UNNotificationPresentationOptions {
         ReminderNotifications.presentationOptions
     }
 
-    /// Відповідь на сповіщення приходить не з головного потоку: з неї беруться прості значення,
-    /// а сама дія виконується на головному акторі, де живе контекст сховища.
-    nonisolated func userNotificationCenter(
+    /// Відповідь на сповіщення: дія виконується на головному акторі, де живе контекст сховища, і UIKit
+    /// дізнається про завершення вже після того, як перемикання збережено.
+    func userNotificationCenter(
         _ center: UNUserNotificationCenter,
         didReceive response: UNNotificationResponse
     ) async {
-        let actionIdentifier = response.actionIdentifier
-        guard let payload = ReminderPayload(userInfo: response.notification.request.content.userInfo) else { return }
-        await handleResponse(actionIdentifier: actionIdentifier, payload: payload)
-    }
-
-    private func handleResponse(actionIdentifier: String, payload: ReminderPayload) async {
-        await services.reminders.handleNotificationResponse(actionIdentifier: actionIdentifier, userInfo: payload.userInfo)
+        await services.reminders.handleNotificationResponse(
+            actionIdentifier: response.actionIdentifier,
+            userInfo: response.notification.request.content.userInfo
+        )
     }
 }
 
