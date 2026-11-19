@@ -108,7 +108,7 @@ struct ReminderAtTimeSummaryTests {
         let display = ReminderFormatting.ruleSummaryForDisplay(condition: .on, hour: 9, minute: 0, weekdays: [],
                                                                repeats: true)
 
-        #expect(display == "О 09:00, дні не вибрано, коли увімкнено\u{00A0}·\u{00A0}повтор")
+        #expect(display == "О\u{00A0}09:00, дні не вибрано, коли увімкнено\u{00A0}·\u{00A0}повтор")
     }
 
     // Біти поза 7 днями (≥ 128) у рядку ігноруються: 255 — це 127, «щодня»; 128 — жодного дня.
@@ -120,28 +120,34 @@ struct ReminderAtTimeSummaryTests {
 
     // MARK: - Видимий варіант
 
-    @Test func displayVariantKeepsRepeatWithPreviousWord() {
+    // Видимий рядок (переглянуто 2026-11-19): нерозривні пробіли після «О»/«Об», після «у» перед днями
+    // й навколо «·» — щоб на великому шрифті «О», «у» чи «·» не лишалися в кінці рядка.
+    // Точний `ruleSummary` — без нерозривних пробілів.
+
+    @Test func displayVariantKeepsPrepositionsAndRepeatTogether() {
         let display = ReminderFormatting.ruleSummaryForDisplay(condition: .always, hour: 9, minute: 0,
                                                                weekdays: [.monday, .wednesday, .friday], repeats: true)
 
-        #expect(display == "О 09:00 у пн, ср, пт\u{00A0}·\u{00A0}повтор")
+        #expect(display == "О\u{00A0}09:00 у\u{00A0}пн, ср, пт\u{00A0}·\u{00A0}повтор")
     }
 
-    // Нерозривні пробіли — лише навколо «·»; решта тексту — як у `ruleSummary`.
     nonisolated static let displayExamples: [(ReminderCondition, Int, Int, ReminderWeekdays, Bool, String)] = [
-        (.off, 22, 0, .all, false, "О 22:00 щодня, коли вимкнено"),
-        (.on, 11, 15, .workdays, true, "Об 11:15 у будні, коли увімкнено\u{00A0}·\u{00A0}повтор"),
-        (.always, 9, 0, .weekend, false, "О 09:00 у вихідні")
+        (.off, 22, 0, .all, false, "О\u{00A0}22:00 щодня, коли вимкнено"),
+        (.on, 11, 15, .workdays, true, "Об\u{00A0}11:15 у\u{00A0}будні, коли увімкнено\u{00A0}·\u{00A0}повтор"),
+        (.always, 9, 0, .weekend, false, "О\u{00A0}09:00 у\u{00A0}вихідні"),
+        (.always, 9, 0, [.monday, .saturday, .sunday], false, "О\u{00A0}09:00 у\u{00A0}пн, сб, нд")
     ]
 
     @Test(arguments: displayExamples)
-    func displayVariantDiffersOnlyAroundDot(condition: ReminderCondition, hour: Int, minute: Int,
-                                            weekdays: ReminderWeekdays, repeats: Bool, expected: String) {
+    func displayVariantUsesNonBreakingSpacesAfterPrepositions(condition: ReminderCondition, hour: Int, minute: Int,
+                                                             weekdays: ReminderWeekdays, repeats: Bool,
+                                                             expected: String) {
         let display = ReminderFormatting.ruleSummaryForDisplay(condition: condition, hour: hour, minute: minute,
                                                                weekdays: weekdays, repeats: repeats)
+        let exact = summary(condition, hour, minute, weekdays, repeats: repeats)
 
         #expect(display == expected)
-        #expect(display == summary(condition, hour, minute, weekdays, repeats: repeats)
-            .replacingOccurrences(of: " · ", with: "\u{00A0}·\u{00A0}"))
+        #expect(!exact.contains("\u{00A0}"), "Точний рядок — без нерозривних пробілів")
+        #expect(display.replacingOccurrences(of: "\u{00A0}", with: " ") == exact)
     }
 }

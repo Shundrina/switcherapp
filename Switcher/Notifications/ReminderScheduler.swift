@@ -28,18 +28,30 @@ final class ReminderScheduler {
             .map(ReminderSwitchSnapshot.init)
         let plan = ReminderPlanner.plan(for: snapshots, now: now, calendar: calendar)
 
-        let stale = await center.pendingNotificationRequests()
+        // Повторюваний запит, що вже стоїть у центрі таким самим, не чіпаємо: видалити й додати його наново
+        // саме в мить спрацювання — загубити сьогоднішнє нагадування. Решту наших запитів прибираємо.
+        let ours = await center.pendingNotificationRequests()
             .filter { ReminderPayload(userInfo: $0.content.userInfo) != nil }
-            .map(\.identifier)
+        let plannedByID = Dictionary(plan.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let kept = Set(ours.filter { request in
+            plannedByID[request.identifier].map { Self.isUnchangedRepeating(request, planned: $0) } ?? false
+        }.map(\.identifier))
+        let stale = ours.map(\.identifier).filter { !kept.contains($0) }
         await center.removePendingNotificationRequests(withIdentifiers: stale)
 
         var firstError: (any Error)?
-        for reminder in plan {
-            let interval = reminder.date.timeIntervalSince(now)
-            // Планувальник уже відкинув минуле; тригер з інтервалом ≤ 0 iOS не приймає.
-            guard interval > 0 else { continue }
+        for reminder in plan where !kept.contains(reminder.id) {
+            let trigger: UNNotificationTrigger
+            if let clock = reminder.repeatingClock {
+                trigger = UNCalendarNotificationTrigger(dateMatching: clock, repeats: true)
+            } else {
+                let interval = reminder.date.timeIntervalSince(now)
+                // Планувальник уже відкинув минуле; тригер з інтервалом ≤ 0 iOS не приймає.
+                guard interval > 0 else { continue }
+                trigger = UNTimeIntervalNotificationTrigger(timeInterval: interval, repeats: false)
+            }
             do {
-                try await center.add(Self.request(for: reminder, after: interval))
+                try await center.add(Self.request(for: reminder, trigger: trigger))
             } catch {
                 firstError = firstError ?? error
             }
@@ -74,14 +86,30 @@ final class ReminderScheduler {
         await center.removeDeliveredNotifications(withIdentifiers: identifiers)
     }
 
-    private static func request(for reminder: PlannedReminder, after interval: TimeInterval) -> UNNotificationRequest {
+    /// Чи запит у центрі — той самий повторюваний календарний запит, який дав би план: компоненти,
+    /// `repeats`, заголовок, текст, категорія й payload.
+    private static func isUnchangedRepeating(_ request: UNNotificationRequest, planned: PlannedReminder) -> Bool {
+        guard let clock = planned.repeatingClock,
+              let trigger = request.trigger as? UNCalendarNotificationTrigger
+        else { return false }
+        let content = request.content
+        return trigger.repeats
+            && trigger.dateComponents == clock
+            && content.title == planned.title
+            && content.body == planned.body
+            && content.categoryIdentifier == ReminderNotifications.categoryID
+            && ReminderPayload(userInfo: content.userInfo) == planned.payload
+    }
+
+    /// Перше нагадування «у певний час» — повторюваний календарний тригер (за годинником телефона),
+    /// решта — разовий інтервальний від `now`.
+    private static func request(for reminder: PlannedReminder, trigger: UNNotificationTrigger) -> UNNotificationRequest {
         let content = UNMutableNotificationContent()
         content.title = reminder.title
         content.body = reminder.body
         content.sound = .default
         content.userInfo = reminder.payload.userInfo
         content.categoryIdentifier = ReminderNotifications.categoryID
-        let trigger = UNTimeIntervalNotificationTrigger(timeInterval: interval, repeats: false)
         return UNNotificationRequest(identifier: reminder.id, content: content, trigger: trigger)
     }
 }

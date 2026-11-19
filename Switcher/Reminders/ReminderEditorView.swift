@@ -14,7 +14,8 @@ enum ReminderEditorTarget: Identifiable {
     }
 }
 
-/// Вікно правила (аркуш знизу): «Коли», «Через», «Повторювати», приклад сповіщення;
+/// Вікно правила (аркуш знизу): тип («Через певний час» / «У певний час»), «Коли», для першого — «Через»,
+/// для другого — «О» (коліщатко годин і хвилин) і «Дні»; «Повторювати», приклад сповіщення;
 /// для наявного правила — «Видалити нагадування».
 struct ReminderEditorView: View {
     let item: SwitchItem
@@ -23,6 +24,8 @@ struct ReminderEditorView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(ReminderService.self) private var reminders: ReminderService?
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.calendar) private var calendar
+    @Environment(\.timeZone) private var timeZone
     @State private var draft: ReminderRuleDraft
     /// Текст поля числа; порожнє поле — число 0, і «Зберегти» неактивна.
     @State private var amountText: String
@@ -64,6 +67,12 @@ struct ReminderEditorView: View {
                     .dynamicTypeSize(...DynamicTypeSize.accessibility2)
                     .foregroundStyle(Theme.ink)
                     .padding(.horizontal, 4)
+                OptionRow(
+                    options: [ReminderKind.afterDuration, .atTime],
+                    selection: $draft.kind,
+                    title: \.title,
+                    identifier: { "reminderKindOption_\($0.rawValue)" }
+                )
                 field("Коли") {
                     OptionRow(
                         options: [ReminderCondition.on, .off, .always],
@@ -72,24 +81,15 @@ struct ReminderEditorView: View {
                         identifier: { "reminderConditionOption_\($0.rawValue)" }
                     )
                 }
-                field("Через") {
-                    // На великих розмірах шрифту поле числа — окремим рядком над одиницями.
-                    let layout = typeSize.isAccessibilitySize
-                        ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
-                        : AnyLayout(HStackLayout(spacing: 10))
-                    layout {
-                        let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
-                        ReminderAmountField(text: $amountText, isFocused: $isAmountFocused)
-                            .frame(width: amountFieldWidth, height: amountFieldHeight)
-                            .background(Theme.surface, in: shape)
-                            .overlay(shape.strokeBorder(Theme.ink, lineWidth: 2).opacity(isAmountFocused ? 1 : 0))
-                        OptionRow(
-                            options: [ReminderUnit.minutes, .hours, .days],
-                            selection: $draft.unit,
-                            title: \.shortTitle,
-                            accessibilityTitle: \.title,
-                            identifier: { "reminderUnitOption_\($0.rawValue)" }
-                        )
+                switch draft.kind {
+                case .afterDuration: durationField
+                case .atTime:
+                    field("О") { timePicker }
+                    field("Дні") {
+                        // Двобуквені підписи читаються й так: на найбільших розмірах шрифту кружечки
+                        // не ростуть далі, щоб тиждень займав два рядки, а не пів екрана.
+                        WeekdayPicker(selection: $draft.weekdays)
+                            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
                     }
                 }
                 repeatRow
@@ -120,9 +120,57 @@ struct ReminderEditorView: View {
         }
     }
 
-    /// На великих розмірах шрифту тумблер — під текстом, щоб «Повторювати» не рвалося.
+    /// «Через»: поле числа й одиниці.
+    private var durationField: some View {
+        field("Через") {
+            // На великих розмірах шрифту поле числа — окремим рядком над одиницями.
+            let layout = typeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+                : AnyLayout(HStackLayout(spacing: 10))
+            layout {
+                let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
+                ReminderAmountField(text: $amountText, isFocused: $isAmountFocused)
+                    .frame(width: amountFieldWidth, height: amountFieldHeight)
+                    .background(Theme.surface, in: shape)
+                    .overlay(shape.strokeBorder(Theme.ink, lineWidth: 2).opacity(isAmountFocused ? 1 : 0))
+                OptionRow(
+                    options: [ReminderUnit.minutes, .hours, .days],
+                    selection: $draft.unit,
+                    title: \.shortTitle,
+                    accessibilityTitle: \.title,
+                    identifier: { "reminderUnitOption_\($0.rawValue)" }
+                )
+            }
+        }
+    }
+
+    /// Календар у поясі, в якому коліщатко показує час.
+    private var clockCalendar: Calendar {
+        var calendar = calendar
+        calendar.timeZone = timeZone
+        return calendar
+    }
+
+    /// «О»: системне коліщатко годин і хвилин. Українська локаль — 24 год без AM/PM, хоч би яка мова
+    /// телефона.
+    private var timePicker: some View {
+        let time = Binding(
+            get: { draft.time(in: clockCalendar) },
+            set: { draft.setTime($0, in: clockCalendar) }
+        )
+        return DatePicker("О", selection: time, displayedComponents: .hourAndMinute)
+            .datePickerStyle(.wheel)
+            .labelsHidden()
+            .environment(\.locale, Locale(identifier: "uk_UA"))
+            .accessibilityIdentifier("reminderTimePicker")
+            .frame(maxWidth: .infinity)
+            .background(Theme.surface, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+    }
+
+    /// На великих розмірах шрифту тумблер — під текстом, щоб «Повторювати» не рвалося. Для «у певний час»
+    /// з повтором — примітка, що повтори плануються лише на тиждень.
     private var repeatRow: some View {
-        Group {
+        VStack(alignment: .leading, spacing: 8) {
             if typeSize.isAccessibilitySize {
                 VStack(alignment: .leading, spacing: 8) {
                     repeatText
@@ -135,6 +183,13 @@ struct ReminderEditorView: View {
                     Spacer()
                     repeatToggle
                 }
+            }
+            if draft.kind == .atTime && draft.repeats {
+                Text("Повтори плануються на тиждень наперед. Якщо тиждень не відкривати застосунок, приходитиме лише перше нагадування.")
+                    .font(.footnote)
+                    .foregroundStyle(Theme.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("reminderRepeatWeekNote")
             }
         }
         .padding(.horizontal, 16)
@@ -192,9 +247,12 @@ struct ReminderEditorView: View {
         .background(Theme.surface, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
     }
 
+    /// Для «у певний час» — за поточним станом перемикача, як і в запланованому сповіщенні.
     private var previewBody: String {
-        guard draft.canSave else { return "Вкажіть число від 1 до 999" }
-        return ReminderFormatting.previewBody(condition: draft.condition, amount: draft.amount, unit: draft.unit)
+        guard draft.canSave else {
+            return draft.kind == .atTime ? "Виберіть хоча б один день" : "Вкажіть число від 1 до 999"
+        }
+        return draft.previewBody(isOn: item.isOn)
     }
 
     private func field(_ title: String, @ViewBuilder content: () -> some View) -> some View {
@@ -274,6 +332,97 @@ private struct OptionRow<Value: Hashable>: View {
             }
         }
         .sensoryFeedback(.selection, trigger: selection)
+    }
+}
+
+/// «Дні»: сім кружечків з понеділка; вибраний — темний. Кружечки ростуть із розміром шрифту
+/// й переносяться в кілька рядків, якщо в один не влазять.
+private struct WeekdayPicker: View {
+    @Binding var selection: ReminderWeekdays
+    /// Не менше 44 pt — найменша зручна ціль для пальця.
+    @ScaledMetric(relativeTo: .subheadline) private var size: CGFloat = 44
+
+    private static let days: [(day: ReminderWeekdays, title: String, name: String, id: String)] = [
+        (.monday, "Пн", "понеділок", "mon"), (.tuesday, "Вт", "вівторок", "tue"),
+        (.wednesday, "Ср", "середа", "wed"), (.thursday, "Чт", "четвер", "thu"),
+        (.friday, "Пт", "пʼятниця", "fri"), (.saturday, "Сб", "субота", "sat"),
+        (.sunday, "Нд", "неділя", "sun")
+    ]
+
+    var body: some View {
+        // Не `LazyVGrid`: лінива сітка не створює кружечків поза екраном, і VoiceOver їх не бачить.
+        WrappingRowsLayout(spacing: 8) {
+            ForEach(Self.days, id: \.id) { day in
+                let isSelected = selection.contains(day.day)
+                Button {
+                    if isSelected {
+                        selection.remove(day.day)
+                    } else {
+                        selection.insert(day.day)
+                    }
+                } label: {
+                    Text(day.title)
+                        .font(.subheadline.weight(.semibold))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                        .foregroundStyle(isSelected ? Theme.background : Theme.ink)
+                        .frame(width: size, height: size)
+                        .background(isSelected ? Theme.ink : Theme.surface, in: Circle())
+                        // Невибраний кружечок у темній темі майже зливається з тлом — тонка обвідка.
+                        .overlay(Circle().strokeBorder(Theme.muted.opacity(isSelected ? 0 : 0.35), lineWidth: 1))
+                        .contentShape(Circle())
+                        .animation(.easeInOut(duration: 0.2), value: isSelected)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(day.name)
+                .accessibilityAddTraits(isSelected ? .isSelected : [])
+                .accessibilityIdentifier("reminderWeekday_\(day.id)")
+            }
+        }
+        .sensoryFeedback(.selection, trigger: selection)
+    }
+}
+
+/// Однакові за розміром елементи рядками на всю ширину: скільки влазить у рядок, з рівними проміжками
+/// (не менше `spacing`); решта — у наступних рядках тими самими колонками.
+private struct WrappingRowsLayout: Layout {
+    let spacing: CGFloat
+
+    private func metrics(width: CGFloat?, subviews: Subviews) -> (item: CGSize, columns: Int, gap: CGFloat) {
+        let sizes = subviews.map { $0.sizeThatFits(.unspecified) }
+        let item = CGSize(width: sizes.map(\.width).max() ?? 0, height: sizes.map(\.height).max() ?? 0)
+        guard let width, width.isFinite, item.width > 0 else { return (item, max(subviews.count, 1), spacing) }
+        let fitting = Int((width + spacing) / (item.width + spacing))
+        let columns = max(1, min(subviews.count, fitting))
+        let gap = columns > 1 ? (width - CGFloat(columns) * item.width) / CGFloat(columns - 1) : 0
+        return (item, columns, max(gap, spacing))
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let (item, columns, gap) = metrics(width: proposal.width, subviews: subviews)
+        let rows = (subviews.count + columns - 1) / columns
+        // Без скінченної ширини — ідеальна: усі в один рядок з найменшими проміжками.
+        let width = proposal.width.flatMap { $0.isFinite ? $0 : nil }
+            ?? (CGFloat(columns) * item.width + CGFloat(columns - 1) * gap)
+        return CGSize(width: width, height: CGFloat(rows) * item.height + CGFloat(max(rows - 1, 0)) * spacing)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let (item, columns, gap) = metrics(width: bounds.width, subviews: subviews)
+        for (index, subview) in subviews.enumerated() {
+            let x = bounds.minX + CGFloat(index % columns) * (item.width + gap)
+            let y = bounds.minY + CGFloat(index / columns) * (item.height + spacing)
+            subview.place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(item))
+        }
+    }
+}
+
+private extension ReminderKind {
+    var title: String {
+        switch self {
+        case .afterDuration: "Через певний час"
+        case .atTime: "У певний час"
+        }
     }
 }
 

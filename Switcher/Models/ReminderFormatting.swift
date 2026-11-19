@@ -106,6 +106,22 @@ nonisolated enum ReminderFormatting {
     /// «О 09:00 у пн, ср, пт · повтор», «О 09:00, дні не вибрано». «Завжди» — без доповнення.
     static func ruleSummary(condition: ReminderCondition, hour: Int, minute: Int, weekdays: ReminderWeekdays,
                             repeats: Bool) -> String {
+        atTimeSummary(condition: condition, hour: hour, minute: minute, weekdays: weekdays, repeats: repeats,
+                      space: " ")
+    }
+
+    /// Видимий текст рядка правила «у певний час»: нерозривні пробіли після «О»/«Об», після «у» перед днями
+    /// й навколо «·» — на великому шрифті «О», «у» чи «·» не лишаються в кінці рядка.
+    static func ruleSummaryForDisplay(condition: ReminderCondition, hour: Int, minute: Int,
+                                      weekdays: ReminderWeekdays, repeats: Bool) -> String {
+        atTimeSummary(condition: condition, hour: hour, minute: minute, weekdays: weekdays, repeats: repeats,
+                      space: "\u{00A0}")
+            .replacingOccurrences(of: " · ", with: "\u{00A0}·\u{00A0}")
+    }
+
+    /// Рядок правила «у певний час»; `space` — пробіл після «О»/«Об» і після «у».
+    private static func atTimeSummary(condition: ReminderCondition, hour: Int, minute: Int,
+                                      weekdays: ReminderWeekdays, repeats: Bool, space: String) -> String {
         let preposition = hour == 11 ? "Об" : "О"
         let time = twoDigits(hour) + ":" + twoDigits(minute)
         let when = switch condition {
@@ -113,14 +129,7 @@ nonisolated enum ReminderFormatting {
         case .off: ", коли вимкнено"
         case .always: ""
         }
-        return "\(preposition) \(time)\(days(weekdays))\(when)" + (repeats ? " · повтор" : "")
-    }
-
-    /// Видимий текст рядка правила «у певний час»: нерозривні пробіли навколо «·», як для «через певний час».
-    static func ruleSummaryForDisplay(condition: ReminderCondition, hour: Int, minute: Int,
-                                      weekdays: ReminderWeekdays, repeats: Bool) -> String {
-        ruleSummary(condition: condition, hour: hour, minute: minute, weekdays: weekdays, repeats: repeats)
-            .replacingOccurrences(of: " · ", with: "\u{00A0}·\u{00A0}")
+        return preposition + space + time + days(weekdays, space: space) + when + (repeats ? " · повтор" : "")
     }
 
     /// Скорочення днів у порядку з понеділка.
@@ -129,16 +138,16 @@ nonisolated enum ReminderFormatting {
         (.friday, "пт"), (.saturday, "сб"), (.sunday, "нд")
     ]
 
-    /// « щодня», « у будні», « у вихідні», « у пн, ср, пт» або «, дні не вибрано». Біти поза 7 днями
-    /// ігноруються.
-    private static func days(_ weekdays: ReminderWeekdays) -> String {
+    /// « щодня», « у будні», « у вихідні», « у пн, ср, пт» або «, дні не вибрано»; `space` — пробіл
+    /// після «у». Біти поза 7 днями ігноруються.
+    private static func days(_ weekdays: ReminderWeekdays, space: String) -> String {
         let weekdays = weekdays.intersection(.all)
         return switch weekdays {
         case []: ", дні не вибрано"
         case .all: " щодня"
-        case .workdays: " у будні"
-        case .weekend: " у вихідні"
-        default: " у " + dayAbbreviations.filter { weekdays.contains($0.0) }.map(\.1).joined(separator: ", ")
+        case .workdays: " у" + space + "будні"
+        case .weekend: " у" + space + "вихідні"
+        default: " у" + space + dayAbbreviations.filter { weekdays.contains($0.0) }.map(\.1).joined(separator: ", ")
         }
     }
 

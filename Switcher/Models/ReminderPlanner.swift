@@ -98,6 +98,10 @@ nonisolated struct PlannedReminder: Equatable, Sendable {
     let title: String
     let body: String
     let payload: ReminderPayload
+    /// Для першого нагадування «у певний час» — година, хвилина й (для окремих днів) день тижня
+    /// повторюваного календарного запиту, без календаря й поясу: iOS спрацьовує за годинником телефона.
+    /// Тоді `date` — лише найближче спрацювання (для порядку й ліміту). `nil` — разовий запит на `date`.
+    var repeatingClock: DateComponents? = nil
 }
 
 /// Що запланувати: чиста функція від знімків перемикачів, `now` і календаря.
@@ -112,11 +116,11 @@ nonisolated enum ReminderPlanner {
     /// Через скільки після зміни правила приходить запізніле нагадування.
     static let lateDelay: TimeInterval = 60
 
-    /// На скільки календарних днів наперед плануються правила «у певний час».
+    /// На скільки календарних днів наперед плануються повтори правил «у певний час».
     static let atTimeWindowDays = 7
 
-    /// Нагадування всіх правил усіх перемикачів, пізніші за `now`; якщо їх більше за `limit` —
-    /// найраніші. Хвилини й години відраховуються абсолютним часом, дні — календарем
+    /// Нагадування всіх правил усіх перемикачів, пізніші за `now`; якщо їх більше за `limit` — усі
+    /// повторювані запити (якщо й їх забагато — найраніші), а на решту місць — найраніші разові. Хвилини й години відраховуються абсолютним часом, дні — календарем
     /// (та сама година на годиннику в поясі `calendar`). Якщо перше нагадування настало не пізніше,
     /// ніж правило створили чи змінили, — «запізніле правило»: перше нагадування через 1 хв після
     /// зміни правила, а в тексті — фактичний прожитий час. Правила «у певний час» — див. `atTimeReminders`.
@@ -130,12 +134,14 @@ nonisolated enum ReminderPlanner {
                 }
             }
         }
-        return Array(
-            reminders
-                .filter { $0.date > now }
-                .sorted { ($0.date, $0.id) < ($1.date, $1.id) }
-                .prefix(limit)
-        )
+        // Спершу всі повторювані перші нагадування «у певний час» (вони не закінчуються, тож без них
+        // пропало б саме нагадування, а не лише повтор), решта місць — разовим запитам, найранішим.
+        let upcoming = reminders
+            .filter { $0.date > now }
+            .sorted { ($0.date, $0.id) < ($1.date, $1.id) }
+        let repeating = upcoming.filter { $0.repeatingClock != nil }.prefix(limit)
+        let oneShots = upcoming.filter { $0.repeatingClock == nil }.prefix(limit - repeating.count)
+        return (repeating + oneShots).sorted { ($0.date, $0.id) < ($1.date, $1.id) }
     }
 
     /// Перше нагадування правила «через певний час» і повтори, без огляду на `now`.
@@ -176,46 +182,77 @@ nonisolated enum ReminderPlanner {
         }
     }
 
-    /// Нагадування правила «у певний час»: збіги T у найближчі 7 календарних днів (`now < T ≤ now + 7 днів`)
-    /// з повторами. Збіг — мить, коли годинник у поясі `calendar` показує `hour`:`minute` в обраний день;
-    /// якщо такого часу немає (перехід на літній час) — перший момент після пропуску, якщо він повторюється
-    /// (перехід на зимовий) — перше входження. Повтори вже минулого збігу ще плануються, якщо після нього
-    /// перемикач не перемикали. Збіг, раніший за зміну правила, пропускається разом із повторами;
+    /// Нагадування правила «у певний час». Перше — повторюваний календарний запит (`repeatingClock`):
+    /// щодня — один, інакше — по одному на кожен вибраний день; не залежить від перемикань і зміни правила,
+    /// лише від умови. Повтори (+10 і +20 хв) — разові запити на збіги T у найближчі 7 календарних днів
+    /// (`now − 20 хв ≤ T ≤ now + 7 днів`): повтори вже минулого збігу ще плануються, якщо після нього
+    /// перемикач не перемикали; збіг, раніший за зміну правила, пропускається разом із повторами;
     /// «запізнілого правила» тут немає. Дати ≤ `now` відкидає `plan`.
     private static func atTimeReminders(for rule: ReminderRuleSnapshot, of item: ReminderSwitchSnapshot,
                                         now: Date, calendar: Calendar) -> [PlannedReminder] {
-        guard (0...23).contains(rule.hour), (0...59).contains(rule.minute),
-              !rule.weekdays.intersection(.all).isEmpty,
+        let weekdays = rule.weekdays.intersection(.all)
+        guard (0...23).contains(rule.hour), (0...59).contains(rule.minute), !weekdays.isEmpty,
               applies(rule.condition, isOn: item.isOn),
               let windowEnd = calendar.date(byAdding: .day, value: atTimeWindowDays, to: now)
         else { return [] }
 
-        let count = rule.repeats ? repeatCount : 1
         // Найраніший збіг, повтор якого ще може бути після `now`.
-        let earliest = now.addingTimeInterval(-Double((count - 1) * repeatIntervalMinutes) * 60)
-        let time = DateComponents(hour: rule.hour, minute: rule.minute, second: 0)
-        let title = ReminderFormatting.title(icon: item.icon, name: item.name)
-        let body = ReminderFormatting.atTimeBody(condition: rule.condition, isOn: item.isOn)
-        let payload = ReminderPayload(switchID: item.id, wasOn: item.isOn)
+        let earliest = now.addingTimeInterval(-Double((repeatCount - 1) * repeatIntervalMinutes) * 60)
+        let matches = matches(of: rule, on: weekdays, from: earliest, through: windowEnd, calendar: calendar)
+        let idPrefix = "reminder.\(item.id.uuidString).\(rule.id.uuidString)"
+        func reminder(id: String, date: Date, clock: DateComponents? = nil) -> PlannedReminder {
+            PlannedReminder(
+                id: id,
+                date: date,
+                title: ReminderFormatting.title(icon: item.icon, name: item.name),
+                body: ReminderFormatting.atTimeBody(condition: rule.condition, isOn: item.isOn),
+                payload: ReminderPayload(switchID: item.id, wasOn: item.isOn),
+                repeatingClock: clock
+            )
+        }
 
-        var result: [PlannedReminder] = []
-        var day = calendar.startOfDay(for: earliest)
-        while day <= windowEnd {
-            if let match = match(of: rule, on: day, time: time, calendar: calendar),
-               rule.weekdays.contains(ReminderWeekdays(calendarWeekday: calendar.component(.weekday, from: day))),
-               match >= earliest, match <= windowEnd, match >= rule.editedAt {
-                // Перемкнули о T чи пізніше — повтори цього збігу вже ні до чого.
-                let isSilenced = item.lastToggledAt.map { $0 >= match } ?? false
-                for index in 0..<(isSilenced ? 1 : count) {
-                    result.append(PlannedReminder(
-                        id: "reminder.\(item.id.uuidString).\(rule.id.uuidString)."
-                            + "\(Int(match.timeIntervalSince1970)).\(index)",
-                        date: match.addingTimeInterval(Double(index * repeatIntervalMinutes) * 60),
-                        title: title,
-                        body: body,
-                        payload: payload
-                    ))
+        // Перше нагадування: найближче спрацювання строго після `now` — за тиждень воно точно буде.
+        let upcoming = matches.filter { $0 > now }
+        let firstReminders: [PlannedReminder] = if weekdays == .all {
+            upcoming.first.map {
+                [reminder(id: "\(idPrefix).daily", date: $0,
+                          clock: DateComponents(hour: rule.hour, minute: rule.minute))]
+            } ?? []
+        } else {
+            (1...7).filter { weekdays.contains(ReminderWeekdays(calendarWeekday: $0)) }.compactMap { weekday in
+                upcoming.first { calendar.component(.weekday, from: $0) == weekday }.map {
+                    reminder(id: "\(idPrefix).weekday\(weekday)", date: $0,
+                             clock: DateComponents(hour: rule.hour, minute: rule.minute, weekday: weekday))
                 }
+            }
+        }
+        guard rule.repeats else { return firstReminders }
+
+        let repeats = matches
+            // Перемкнули о T чи пізніше — повтори цього збігу вже ні до чого.
+            .filter { match in match >= rule.editedAt && !(item.lastToggledAt.map { $0 >= match } ?? false) }
+            .flatMap { match in
+                (1..<repeatCount).map { index in
+                    reminder(id: "\(idPrefix).\(Int(match.timeIntervalSince1970)).\(index)",
+                             date: match.addingTimeInterval(Double(index * repeatIntervalMinutes) * 60))
+                }
+            }
+        return firstReminders + repeats
+    }
+
+    /// Збіги правила у вибрані дні від `start` до `end` включно, за порядком. Збіг — мить, коли годинник
+    /// у поясі `calendar` показує `hour`:`minute`; якщо такого часу немає (перехід на літній час) — перший
+    /// момент після пропуску, якщо він повторюється (перехід на зимовий) — перше входження.
+    private static func matches(of rule: ReminderRuleSnapshot, on weekdays: ReminderWeekdays, from start: Date,
+                                through end: Date, calendar: Calendar) -> [Date] {
+        let time = DateComponents(hour: rule.hour, minute: rule.minute, second: 0)
+        var result: [Date] = []
+        var day = calendar.startOfDay(for: start)
+        while day <= end {
+            if weekdays.contains(ReminderWeekdays(calendarWeekday: calendar.component(.weekday, from: day))),
+               let match = match(of: rule, on: day, time: time, calendar: calendar),
+               match >= start, match <= end {
+                result.append(match)
             }
             // Наступна доба — від її початку: додавання дня до початку, зсунутого переведенням годинника,
             // могло б дати не початок доби.

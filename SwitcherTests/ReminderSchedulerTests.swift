@@ -29,11 +29,16 @@ final class FakeNotificationCenter: ReminderNotificationCenter {
     private var heldPendingQueries: [CheckedContinuation<Void, Never>] = []
     var heldPendingQueryCount: Int { heldPendingQueries.count }
 
+    /// Журнал: id запитів, які додавали (успішно) і які просили прибрати із запланованих, — по порядку.
+    private(set) var addedIdentifiers: [String] = []
+    private(set) var removedIdentifiers: [String] = []
+
     func add(_ request: UNNotificationRequest) throws {
         addCalls += 1
         if addCalls == failingAddCall { throw AddFailure() }
         pending.removeAll { $0.identifier == request.identifier }
         pending.append(request)
+        addedIdentifiers.append(request.identifier)
     }
 
     /// Запит не від планувальника — наприклад, від майбутньої функції застосунку.
@@ -54,7 +59,14 @@ final class FakeNotificationCenter: ReminderNotificationCenter {
     }
 
     func removePendingNotificationRequests(withIdentifiers identifiers: [String]) {
+        removedIdentifiers += identifiers
         pending.removeAll { identifiers.contains($0.identifier) }
+    }
+
+    /// Очищає журнал викликів (не самі запити) — щоб перевіряти лише наступне перепланування.
+    func clearLog() {
+        addedIdentifiers = []
+        removedIdentifiers = []
     }
 
     /// Зареєстровані категорії (кнопка «Перемкнути»).

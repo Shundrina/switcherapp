@@ -67,6 +67,17 @@ enum AccessibilityID {
     static let reminderPreviewBody = "reminderPreviewBody"
     /// «Видалити нагадування» — лише у вікні наявного правила.
     static let reminderDeleteButton = "reminderDeleteButton"
+    /// Тип правила вгорі вікна: кнопка `"reminderKindOption_" + ReminderKind.rawValue` (`afterDuration` —
+    /// «Через певний час», `atTime` — «У певний час»); вибрана має рису доступності `isSelected`.
+    static func reminderKindOption(_ kind: String) -> String { "reminderKindOption_\(kind)" }
+    /// «О» (лише «у певний час»): системне коліщатко годин і хвилин — `DatePicker` у стилі `.wheel`,
+    /// 24 год, два барабани (години, хвилини).
+    static let reminderTimePicker = "reminderTimePicker"
+    /// «Дні» (лише «у певний час»): кружечок дня — `"reminderWeekday_" + mon|tue|wed|thu|fri|sat|sun`
+    /// (кнопка; вибраний має рису доступності `isSelected`).
+    static func reminderWeekday(_ day: String) -> String { "reminderWeekday_\(day)" }
+    /// Примітка під «Повторювати» про повтори на тиждень наперед (лише «у певний час» з увімкненим повтором).
+    static let reminderRepeatWeekNote = "reminderRepeatWeekNote"
     /// Лише в тестовому режимі: невидимий елемент, `accessibilityValue` якого — тексти запланованих
     /// у центрі в пам'яті сповіщень у порядку часу спрацювання, через "\n"; порожньо, якщо нічого.
     static let pendingRemindersProbe = "pendingRemindersProbe"

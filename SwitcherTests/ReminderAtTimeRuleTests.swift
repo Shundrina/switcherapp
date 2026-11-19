@@ -169,6 +169,96 @@ struct ReminderAtTimeRuleTests {
         }
     }
 
+    // MARK: - Чернетка правила «у певний час»
+
+    // Чернетка завжди бере число й одиницю з правила, а `makeRule`/`apply` пишуть їх і в правило
+    // «у певний час». Тож правило «у певний час», створене через чернетку, при зміні типу на
+    // «Через певний час» показує 30 хв нової чернетки, а не 1 год за замовчуванням моделі.
+    @Test func atTimeRuleMadeByDraftReopensWithThirtyMinutes() {
+        var newDraft = ReminderRuleDraft()
+        newDraft.kind = .atTime
+        let rule = newDraft.makeRule(at: TestClock.date(day: 11, hour: 8, minute: 0))
+        context.insert(rule)
+
+        var reopened = ReminderRuleDraft(rule: rule)
+        #expect(reopened.kind == .atTime)
+        reopened.kind = .afterDuration
+
+        #expect(reopened.amount == 30)
+        #expect(reopened.unit == .minutes)
+    }
+
+    // Правило «через 2 дні», змінене через чернетку на «у певний час» і збережене, зберігає 2 дні:
+    // при наступному відкритті й зміні типу назад — знову 2 дні.
+    @Test func afterDurationRuleChangedToAtTimeKeepsItsDuration() {
+        let rule = ReminderRule(condition: .on, amount: 2, unit: .days, repeats: false,
+                                editedAt: TestClock.date(day: 1, hour: 9, minute: 0))
+        context.insert(rule)
+        var draft = ReminderRuleDraft(rule: rule)
+        draft.kind = .atTime
+        draft.apply(to: rule, at: TestClock.date(day: 11, hour: 8, minute: 0))
+        #expect(rule.kind == .atTime)
+
+        let reopened = ReminderRuleDraft(rule: rule)
+
+        #expect(reopened.kind == .atTime)
+        #expect(reopened.amount == 2)
+        #expect(reopened.unit == .days)
+    }
+
+    // Для «у певний час» поле числа не показується в правилі: некоректне число (0, 1000) у чернетці
+    // не пишеться в правило — лишається попереднє коректне (у нового правила — 30 хв нової чернетки).
+    @Test(arguments: [0, 1000])
+    func newAtTimeRuleKeepsValidAmount(invalid: Int) {
+        var draft = ReminderRuleDraft()
+        draft.kind = .atTime
+        draft.amount = invalid
+
+        let rule = draft.makeRule(at: TestClock.date(day: 11, hour: 8, minute: 0))
+        context.insert(rule)
+
+        #expect(rule.kind == .atTime)
+        #expect(rule.amount == 30)
+        #expect(rule.unit == .minutes)
+    }
+
+    // Лише некоректне число без інших змін — «Зберегти» нічого не пише й не зсуває `editedAt`.
+    @Test(arguments: [0, 1000])
+    func invalidAmountAloneDoesNotChangeAtTimeRule(invalid: Int) {
+        let edited = TestClock.date(day: 1, hour: 9, minute: 0)
+        let rule = ReminderRule(condition: .always, hour: 9, minute: 0, weekdays: .all, editedAt: edited)
+        rule.amount = 45
+        rule.unit = .minutes
+        context.insert(rule)
+        var draft = ReminderRuleDraft(rule: rule)
+        draft.amount = invalid
+
+        draft.apply(to: rule, at: TestClock.date(day: 11, hour: 8, minute: 0))
+
+        #expect(rule.amount == 45)
+        #expect(rule.editedAt == edited)
+    }
+
+    // Некоректне число разом з іншою зміною: інша зміна пишеться, число — ні.
+    @Test(arguments: [0, 1000])
+    func invalidAmountIsNotWrittenWithOtherChanges(invalid: Int) {
+        let rule = ReminderRule(condition: .always, hour: 9, minute: 0, weekdays: .all,
+                                editedAt: TestClock.date(day: 1, hour: 9, minute: 0))
+        rule.amount = 45
+        rule.unit = .minutes
+        context.insert(rule)
+        var draft = ReminderRuleDraft(rule: rule)
+        draft.amount = invalid
+        draft.hour = 21
+        let saved = TestClock.date(day: 11, hour: 8, minute: 0)
+
+        draft.apply(to: rule, at: saved)
+
+        #expect(rule.hour == 21)
+        #expect(rule.amount == 45)
+        #expect(rule.editedAt == saved)
+    }
+
     // MARK: - Знімок для планувальника
 
     @Test func snapshotCarriesAtTimeFields() throws {

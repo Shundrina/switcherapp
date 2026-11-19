@@ -18,11 +18,21 @@ final class InMemoryNotificationCenter: ReminderNotificationCenter {
         entries.sorted { $0.fireDate < $1.fireDate }.map(\.request.content.body).joined(separator: "\n")
     }
 
-    /// Як і справжній центр, запит із тим самим id замінює попередній.
+    /// Як і справжній центр, запит із тим самим id замінює попередній. Дата спрацювання — найближча
+    /// за тригером (інтервальним чи календарним).
     func add(_ request: UNNotificationRequest) {
-        let interval = (request.trigger as? UNTimeIntervalNotificationTrigger)?.timeInterval ?? 0
+        let fireDate = Self.nextTriggerDate(of: request.trigger) ?? .now
         entries.removeAll { $0.request.identifier == request.identifier }
-        entries.append(Entry(request: request, fireDate: .now.addingTimeInterval(interval)))
+        entries.append(Entry(request: request, fireDate: fireDate))
+    }
+
+    /// `nextTriggerDate()` є лише в підкласів `UNNotificationTrigger`, яких план використовує.
+    private static func nextTriggerDate(of trigger: UNNotificationTrigger?) -> Date? {
+        switch trigger {
+        case let trigger as UNTimeIntervalNotificationTrigger: trigger.nextTriggerDate()
+        case let trigger as UNCalendarNotificationTrigger: trigger.nextTriggerDate()
+        default: nil
+        }
     }
 
     func pendingNotificationRequests() -> [UNNotificationRequest] {
