@@ -10,8 +10,9 @@ import Testing
 // - Дні: усі 7 — «щодня»; пн–пт — «у будні»; сб і нд — «у вихідні»; інакше — «у пн, ср, пт»
 //   (скорочення пн, вт, ср, чт, пт, сб, нд; порядок з понеділка, неділя остання).
 // - Умова: «, коли увімкнено» / «, коли вимкнено»; «завжди» — без доповнення.
-// - З повтором — « · повтор»; видимий варіант має нерозривні пробіли навколо «·», як
-//   `ruleSummaryForDisplay` етапу 1.
+// - З повтором — опис повторів, за замовчуванням « · 2 рази кожні 10 хв» (гнучкі повтори —
+//   `ReminderRepeatSummaryTests`); видимий варіант має нерозривні пробіли навколо «·», як
+//   `ruleSummaryForDisplay` етапу 1, і між числом і «рази»/«хв» в описі повторів.
 
 @MainActor
 struct ReminderAtTimeSummaryTests {
@@ -26,7 +27,7 @@ struct ReminderAtTimeSummaryTests {
         (.off, 22, 0, .all, false, "О 22:00 щодня, коли вимкнено"),
         (.always, 11, 0, .workdays, false, "Об 11:00 у будні"),
         (.always, 9, 0, .weekend, false, "О 09:00 у вихідні"),
-        (.always, 9, 0, [.monday, .wednesday, .friday], true, "О 09:00 у пн, ср, пт · повтор")
+        (.always, 9, 0, [.monday, .wednesday, .friday], true, "О 09:00 у пн, ср, пт · 2 рази кожні 10 хв")
     ]
 
     @Test(arguments: examples)
@@ -45,7 +46,7 @@ struct ReminderAtTimeSummaryTests {
     }
 
     @Test func repeatGoesAfterCondition() {
-        #expect(summary(.on, 21, 30, .workdays, repeats: true) == "О 21:30 у будні, коли увімкнено · повтор")
+        #expect(summary(.on, 21, 30, .workdays, repeats: true) == "О 21:30 у будні, коли увімкнено · 2 рази кожні 10 хв")
     }
 
     // MARK: - «О» / «Об» і формат часу
@@ -95,8 +96,8 @@ struct ReminderAtTimeSummaryTests {
         (.always, false, "О 09:00, дні не вибрано"),
         (.on, false, "О 09:00, дні не вибрано, коли увімкнено"),
         (.off, false, "О 09:00, дні не вибрано, коли вимкнено"),
-        (.always, true, "О 09:00, дні не вибрано · повтор"),
-        (.on, true, "О 09:00, дні не вибрано, коли увімкнено · повтор")
+        (.always, true, "О 09:00, дні не вибрано · 2 рази кожні 10 хв"),
+        (.on, true, "О 09:00, дні не вибрано, коли увімкнено · 2 рази кожні 10 хв")
     ]
 
     @Test(arguments: noDaysExamples)
@@ -108,7 +109,11 @@ struct ReminderAtTimeSummaryTests {
         let display = ReminderFormatting.ruleSummaryForDisplay(condition: .on, hour: 9, minute: 0, weekdays: [],
                                                                repeats: true)
 
-        #expect(display == "О\u{00A0}09:00, дні не вибрано, коли увімкнено\u{00A0}·\u{00A0}повтор")
+        // Опис повторів (за замовчуванням) — «2 рази кожні 10 хв»; інші пробіли в ньому не задано.
+        #expect(display.hasPrefix("О\u{00A0}09:00, дні не вибрано, коли увімкнено\u{00A0}·\u{00A0}"))
+        #expect(display.replacingOccurrences(of: "\u{00A0}", with: " ")
+            == "О 09:00, дні не вибрано, коли увімкнено · 2 рази кожні 10 хв")
+        #expect(display.contains("2\u{00A0}рази") && display.contains("10\u{00A0}хв"))
     }
 
     // Біти поза 7 днями (≥ 128) у рядку ігноруються: 255 — це 127, «щодня»; 128 — жодного дня.
@@ -121,19 +126,23 @@ struct ReminderAtTimeSummaryTests {
     // MARK: - Видимий варіант
 
     // Видимий рядок (переглянуто 2026-11-19): нерозривні пробіли після «О»/«Об», після «у» перед днями
-    // й навколо «·» — щоб на великому шрифті «О», «у» чи «·» не лишалися в кінці рядка.
-    // Точний `ruleSummary` — без нерозривних пробілів.
+    // й навколо «·» — щоб на великому шрифті «О», «у» чи «·» не лишалися в кінці рядка; в описі повторів —
+    // між числом і «рази»/«хв» (гнучкі повтори; решту пробілів опису не задано, тож для рядків з повтором
+    // перевіряється лише частина до опису). Точний `ruleSummary` — без нерозривних пробілів.
 
     @Test func displayVariantKeepsPrepositionsAndRepeatTogether() {
         let display = ReminderFormatting.ruleSummaryForDisplay(condition: .always, hour: 9, minute: 0,
                                                                weekdays: [.monday, .wednesday, .friday], repeats: true)
 
-        #expect(display == "О\u{00A0}09:00 у\u{00A0}пн, ср, пт\u{00A0}·\u{00A0}повтор")
+        #expect(display.hasPrefix("О\u{00A0}09:00 у\u{00A0}пн, ср, пт\u{00A0}·\u{00A0}"))
+        #expect(display.replacingOccurrences(of: "\u{00A0}", with: " ") == "О 09:00 у пн, ср, пт · 2 рази кожні 10 хв")
+        #expect(display.contains("2\u{00A0}рази") && display.contains("10\u{00A0}хв"))
     }
 
     nonisolated static let displayExamples: [(ReminderCondition, Int, Int, ReminderWeekdays, Bool, String)] = [
         (.off, 22, 0, .all, false, "О\u{00A0}22:00 щодня, коли вимкнено"),
-        (.on, 11, 15, .workdays, true, "Об\u{00A0}11:15 у\u{00A0}будні, коли увімкнено\u{00A0}·\u{00A0}повтор"),
+        // З повтором — лише частина до опису повторів (див. вище).
+        (.on, 11, 15, .workdays, true, "Об\u{00A0}11:15 у\u{00A0}будні, коли увімкнено\u{00A0}·\u{00A0}"),
         (.always, 9, 0, .weekend, false, "О\u{00A0}09:00 у\u{00A0}вихідні"),
         (.always, 9, 0, [.monday, .saturday, .sunday], false, "О\u{00A0}09:00 у\u{00A0}пн, сб, нд")
     ]
@@ -146,7 +155,12 @@ struct ReminderAtTimeSummaryTests {
                                                                weekdays: weekdays, repeats: repeats)
         let exact = summary(condition, hour, minute, weekdays, repeats: repeats)
 
-        #expect(display == expected)
+        if repeats {
+            #expect(display.hasPrefix(expected))
+            #expect(display.contains("2\u{00A0}рази") && display.contains("10\u{00A0}хв"))
+        } else {
+            #expect(display == expected)
+        }
         #expect(!exact.contains("\u{00A0}"), "Точний рядок — без нерозривних пробілів")
         #expect(display.replacingOccurrences(of: "\u{00A0}", with: " ") == exact)
     }

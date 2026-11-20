@@ -25,7 +25,9 @@ import Testing
 // Текст: `on` — «Досі увімкнено», `off` — «Досі вимкнено», `always` — «Зараз увімкнено» / «Зараз вимкнено».
 // Заголовок і payload — як в етапі 1. Порожній набір днів, година поза 0…23 чи хвилина поза 0…59 —
 // нічого. Біти маски понад 7 днів ігноруються. Ліміт 64 — спільний з правилами «через певний час»:
-// повторюваний запит займає одне місце, лишаються найраніші за `date`.
+// повторюваний запит займає одне місце. Пріоритет (гнучкі повтори): повторювані перші нагадування,
+// решта перших, скінченні повтори, повтори «поки не перемкну»; у межах групи — найраніші за `date`
+// (див. також `ReminderRepeatLimitTests`).
 //
 // Листопад 2026: 9 — понеділок, 10 — вівторок … 15 — неділя, 16 — понеділок.
 // Київ 2026: 29.03 03:00 → 04:00 (EET → EEST), 25.10 04:00 → 03:00 (EEST → EET).
@@ -576,12 +578,13 @@ struct ReminderAtTimePlannerTests {
 
     // MARK: - Ліміт 64 (переглянуто 2026-11-19)
 
-    // Спершу всі повторювані перші нагадування «у певний час», решта місць — разовим запитам за датою:
-    // так перше нагадування не пропадає через чужі повтори.
+    // Спершу всі повторювані перші нагадування «у певний час», далі перші нагадування «через певний час»
+    // (гнучкі повтори: і пізніші за чужі повтори), решта місць — повторам за датою: так перше нагадування
+    // не пропадає через чужі повтори.
     @Test func limitKeepsAllRepeatingRequestsThenEarliestOneShots() {
         // 5 щоденних правил з повтором (09 … 13 год) — 5 повторюваних запитів і 7 днів × 5 × 2 = 70 повторів;
         // правило на неділю 09:30 без повтору — повторюваний запит з датою 15.11 09:30;
-        // «через 30 хв» — 08:20, «через 6 днів» — 15.11 07:50. Разом 6 повторюваних і 72 разові.
+        // «через 30 хв» — 08:20, «через 6 днів» — 15.11 07:50. Разом 6 повторюваних, 2 перші разові й 70 повторів.
         let daily = (0..<5).map { atTime(.always, 9 + $0, 0, repeats: true, id: fixedUUID(10 + $0)) }
         let sunday = atTime(.always, 9, 30, on: .sunday, id: fixedUUID(20))
         let rules = [afterDuration(.on, 30, .minutes, id: fixedUUID(1)), afterDuration(.always, 6, .days, id: fixedUUID(2))]
@@ -592,12 +595,15 @@ struct ReminderAtTimePlannerTests {
 
         let repeatingDates = (9...13).map { nov(9, $0, 0) } + [nov(15, 9, 30)]
         let repeatDates = (9...15).flatMap { day in (9...13).flatMap { hour in [nov(day, hour, 10), nov(day, hour, 20)] } }
-        let oneShotDates = ([nov(9, 8, 20), nov(15, 7, 50)] + repeatDates).sorted()
+        // Перед гнучкими повторами лишалися 58 найраніших разових — і «через 6 днів» (15.11 07:50) випадало.
+        let keptRepeats = Array(repeatDates.sorted().prefix(56))
+        let oneShotDates = ([nov(9, 8, 20), nov(15, 7, 50)] + keptRepeats).sorted()
         #expect(result.count == 64)
         #expect(repeating(result).map(\.date) == repeatingDates.sorted())
         #expect(result.contains { $0.id.hasSuffix(".weekday1") }, "Запит на неділю лишається, хоч він пізніший за 64-те місце")
-        #expect(oneShots(result).map(\.date) == Array(oneShotDates.prefix(58)))
-        #expect(oneShots(result).last?.date == nov(14, 12, 10))
+        #expect(oneShots(result).map(\.date) == oneShotDates)
+        #expect(keptRepeats.last == nov(14, 11, 20))
+        #expect(oneShots(result).last?.date == nov(15, 7, 50), "Перше нагадування «через 6 днів» витіснено повторами")
         #expect(oneShots(result).first?.body == "Увімкнено вже 30 хв")
     }
 

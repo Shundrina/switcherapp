@@ -26,6 +26,11 @@ nonisolated struct ReminderRuleDraft: Equatable {
     var hour = 9
     var minute = 0
     var weekdays: ReminderWeekdays = .all
+    /// Повтори (коли «Повторювати» увімкнено): за замовчуванням `ReminderRepeatSettings.standard`.
+    var repeatCount = ReminderRepeatSettings.standard.count
+    var repeatsUntilToggled = ReminderRepeatSettings.standard.untilToggled
+    var repeatIntervalAmount = ReminderRepeatSettings.standard.intervalAmount
+    var repeatIntervalUnit = ReminderRepeatSettings.standard.intervalUnit
 
     /// Нове правило: «Через певний час», «Коли увімкнено», через 30 хв, з повтором.
     init() {}
@@ -40,14 +45,29 @@ nonisolated struct ReminderRuleDraft: Equatable {
         hour = rule.hour
         minute = rule.minute
         weekdays = rule.weekdays
+        repeatCount = rule.repeatCount
+        repeatsUntilToggled = rule.repeatsUntilToggled
+        repeatIntervalAmount = rule.repeatIntervalAmount
+        repeatIntervalUnit = rule.repeatIntervalUnit
     }
 
-    /// «Через певний час» — число 1…999; «у певний час» — хоч один день.
+    /// Час правила коректний, а з повтором — ще й повтори (`ReminderRepeatSettings.isValid`).
     var canSave: Bool {
+        isTimingValid && (!repeats || repeatSettings.isValid)
+    }
+
+    /// Коли нагадувати: «через певний час» — число 1…999; «у певний час» — хоч один день.
+    var isTimingValid: Bool {
         switch kind {
         case .afterDuration: Self.amountRange.contains(amount)
         case .atTime: (0...23).contains(hour) && (0...59).contains(minute) && !weekdays.intersection(.all).isEmpty
         }
+    }
+
+    /// Повтори чернетки.
+    var repeatSettings: ReminderRepeatSettings {
+        ReminderRepeatSettings(count: repeatCount, untilToggled: repeatsUntilToggled,
+                               intervalAmount: repeatIntervalAmount, intervalUnit: repeatIntervalUnit)
     }
 
     /// Текст першого нагадування для прикладу сповіщення — той самий, що згенерує планувальник:
@@ -74,33 +94,42 @@ nonisolated struct ReminderRuleDraft: Equatable {
     }
 
     /// Нове правило, створене й змінене в мить `date`. Число й одиниця зберігаються і в правилі
-    /// «у певний час» — щоб при зміні типу на «Через певний час» повернулися ті самі.
+    /// «у певний час» — щоб при зміні типу на «Через певний час» повернулися ті самі. Некоректні числа
+    /// (див. `written`) — значення за замовчуванням.
     func makeRule(at date: Date) -> ReminderRule {
         let fallback = ReminderRuleDraft()
         let rule = ReminderRule(condition: condition, amount: fallback.amount, unit: fallback.unit, repeats: repeats,
                                 editedAt: date)
-        written(keepingDurationOf: rule).write(to: rule)
+        written(keepingInvalidFrom: rule).write(to: rule)
         return rule
     }
 
     /// Записує значення в `rule`. `editedAt` оновлюється лише якщо щось змінилося: «Зберегти» без змін
     /// не повторює запізнілого нагадування.
     func apply(to rule: ReminderRule, at date: Date) {
-        let written = written(keepingDurationOf: rule)
+        let written = written(keepingInvalidFrom: rule)
         guard ReminderRuleDraft(rule: rule) != written else { return }
         written.write(to: rule)
         rule.editedAt = date
     }
 
-    /// Те, що потрапить у правило: для «у певний час» поля числа на екрані немає, тож некоректне число
-    /// не пишеться — лишаються число й одиниця `rule`.
-    private func written(keepingDurationOf rule: ReminderRule) -> ReminderRuleDraft {
-        guard kind == .atTime, !Self.amountRange.contains(amount) else { return self }
+    /// Те, що потрапить у правило: некоректне число, яке зберегти не заважає, не пишеться — лишається
+    /// значення `rule`. Це число «Через» у правилі «у певний час» (поля на екрані немає; лишається й
+    /// одиниця), кількість повторів для «поки не перемкну» чи без повтору й інтервал без повтору.
+    private func written(keepingInvalidFrom rule: ReminderRule) -> ReminderRuleDraft {
         var written = self
-        written.amount = rule.amount
-        written.unit = rule.unit
-        // Зміна одиниці скинула б повтор (`unit.didSet`) — він лишається таким, як у чернетці.
-        written.repeats = repeats
+        if kind == .atTime, !Self.amountRange.contains(amount) {
+            written.amount = rule.amount
+            written.unit = rule.unit
+            // Зміна одиниці скинула б повтор (`unit.didSet`) — він лишається таким, як у чернетці.
+            written.repeats = repeats
+        }
+        if !ReminderRepeatSettings.countRange.contains(repeatCount) {
+            written.repeatCount = rule.repeatCount
+        }
+        if !ReminderRepeatSettings.intervalRange.contains(repeatIntervalAmount) {
+            written.repeatIntervalAmount = rule.repeatIntervalAmount
+        }
         return written
     }
 
@@ -113,5 +142,9 @@ nonisolated struct ReminderRuleDraft: Equatable {
         rule.hour = hour
         rule.minute = minute
         rule.weekdays = weekdays
+        rule.repeatCount = repeatCount
+        rule.repeatsUntilToggled = repeatsUntilToggled
+        rule.repeatIntervalAmount = repeatIntervalAmount
+        rule.repeatIntervalUnit = repeatIntervalUnit
     }
 }

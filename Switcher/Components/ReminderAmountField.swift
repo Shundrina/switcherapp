@@ -1,13 +1,16 @@
 import SwiftUI
 import UIKit
 
-/// Поле числа у вікні правила: числова клавіатура, лише цифри, не більше трьох. Фокус сам не отримує;
+/// Поле числа у вікні правила: числова клавіатура, лише цифри, не більше `maxDigits`. Фокус сам не отримує;
 /// клавіатуру ховає «Готово» на панелі над нею (на числовій клавіатурі немає Return).
+/// За замовчуванням — поле «Через»; поля повторів задають свої ідентифікатори й підпис.
 struct ReminderAmountField: UIViewRepresentable {
     @Binding var text: String
     @Binding var isFocused: Bool
-
-    static let maxDigits = 3
+    var maxDigits = 3
+    var fieldIdentifier = "reminderAmountField"
+    var doneButtonIdentifier = "reminderAmountDoneButton"
+    var fieldLabel = "Кількість"
 
     func makeUIView(context: Context) -> UITextField {
         let field = UITextField()
@@ -20,9 +23,9 @@ struct ReminderAmountField: UIViewRepresentable {
         field.adjustsFontForContentSizeCategory = true
         field.textColor = .label
         field.tintColor = UIColor(Theme.ink)
-        field.accessibilityIdentifier = "reminderAmountField"
-        field.accessibilityLabel = "Кількість"
-        field.inputAccessoryView = KeyboardDoneBar(for: field, accessibilityIdentifier: "reminderAmountDoneButton")
+        field.accessibilityIdentifier = fieldIdentifier
+        field.accessibilityLabel = fieldLabel
+        field.inputAccessoryView = KeyboardDoneBar(for: field, accessibilityIdentifier: doneButtonIdentifier)
         field.setContentHuggingPriority(.defaultLow, for: .horizontal)
         field.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         return field
@@ -49,11 +52,11 @@ struct ReminderAmountField: UIViewRepresentable {
             self.parent = parent
         }
 
-        /// Пропускає лише цифри; вставку обрізає до перших трьох цифр.
+        /// Пропускає лише цифри; вставку обрізає до перших `maxDigits` цифр.
         func textField(_ textField: UITextField, shouldChangeCharactersIn range: NSRange, replacementString string: String) -> Bool {
             let current = (textField.text ?? "") as NSString
             let updated = current.replacingCharacters(in: range, with: string)
-            let digits = String(updated.filter { $0.isASCII && $0.isNumber }.prefix(ReminderAmountField.maxDigits))
+            let digits = String(updated.filter { $0.isASCII && $0.isNumber }.prefix(parent.maxDigits))
             if digits == updated { return true }
             textField.text = digits
             textDidChange(textField)

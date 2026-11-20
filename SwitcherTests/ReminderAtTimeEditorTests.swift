@@ -287,7 +287,7 @@ struct ReminderAtTimeDraftTests {
 
         #expect(rule.kind == .atTime)
         #expect(rule.repeats == true)
-        #expect(rule.summary == "О 09:00 щодня, коли увімкнено · повтор")
+        #expect(rule.summary == "О 09:00 щодня, коли увімкнено · 2 рази кожні 10 хв")
     }
 
     // Перемкнули на «у певний час» і назад — створюється правило етапу 1, як раніше.
@@ -304,7 +304,7 @@ struct ReminderAtTimeDraftTests {
         #expect(rule.amount == 30)
         #expect(rule.unit == .minutes)
         #expect(rule.repeats == true)
-        #expect(rule.summary == "Через 30 хв, коли увімкнено · повтор")
+        #expect(rule.summary == "Через 30 хв, коли увімкнено · 2 рази кожні 10 хв")
     }
 
     // MARK: - Запис у наявне правило
@@ -422,7 +422,7 @@ struct ReminderAtTimeDraftTests {
         #expect(rule.unit == .hours)
         #expect(rule.repeats == true)
         #expect(rule.editedAt == later)
-        #expect(rule.summary == "Через 2 год, коли вимкнено · повтор")
+        #expect(rule.summary == "Через 2 год, коли вимкнено · 2 рази кожні 10 хв")
     }
 
     // Правило «у певний час» стає «через певний час» з уведеними числом і одиницею.

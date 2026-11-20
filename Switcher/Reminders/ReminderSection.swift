@@ -38,11 +38,12 @@ struct ReminderSection: View {
         }
     }
 
-    /// На великих розмірах шрифту — без дзвіночка й шеврона: уся ширина рядка для тексту.
+    /// На великих розмірах шрифту — без дзвіночка й шеврона: уся ширина рядка для тексту, а опис повторів
+    /// може почати новий рядок (`ReminderRule.summaryForLargeText`).
     private func ruleRow(_ rule: ReminderRule) -> some View {
         let summary = rule.summary
-        let visibleSummary = rule.summaryForDisplay
         let isLarge = typeSize.isAccessibilitySize
+        let visibleSummary = isLarge ? rule.summaryForLargeText : rule.summaryForDisplay
         return Button {
             editorTarget = .existing(rule)
         } label: {

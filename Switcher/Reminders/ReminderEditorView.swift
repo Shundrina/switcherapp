@@ -15,8 +15,8 @@ enum ReminderEditorTarget: Identifiable {
 }
 
 /// Вікно правила (аркуш знизу): тип («Через певний час» / «У певний час»), «Коли», для першого — «Через»,
-/// для другого — «О» (коліщатко годин і хвилин) і «Дні»; «Повторювати», приклад сповіщення;
-/// для наявного правила — «Видалити нагадування».
+/// для другого — «О» (коліщатко годин і хвилин) і «Дні»; «Повторювати», з повтором — «Скільки разів»
+/// і «Кожні»; приклад сповіщення; для наявного правила — «Видалити нагадування».
 struct ReminderEditorView: View {
     let item: SwitchItem
     let target: ReminderEditorTarget
@@ -30,7 +30,12 @@ struct ReminderEditorView: View {
     /// Текст поля числа; порожнє поле — число 0, і «Зберегти» неактивна.
     @State private var amountText: String
     @State private var isAmountFocused = false
-    /// Ширина поля числа росте з розміром шрифту, щоб три цифри не обрізалися.
+    /// Тексти полів повторів; порожнє поле — число 0, і з повтором «Зберегти» неактивна.
+    @State private var repeatCountText: String
+    @State private var isRepeatCountFocused = false
+    @State private var repeatIntervalText: String
+    @State private var isRepeatIntervalFocused = false
+    /// Ширина полів чисел росте з розміром шрифту, щоб три цифри не обрізалися.
     @ScaledMetric(relativeTo: .title3) private var amountFieldWidth: CGFloat = 76
     @ScaledMetric(relativeTo: .title3) private var amountFieldHeight: CGFloat = 52
 
@@ -43,6 +48,8 @@ struct ReminderEditorView: View {
         }
         _draft = State(initialValue: draft)
         _amountText = State(initialValue: String(draft.amount))
+        _repeatCountText = State(initialValue: String(draft.repeatCount))
+        _repeatIntervalText = State(initialValue: String(draft.repeatIntervalAmount))
     }
 
     private var existingRule: ReminderRule? {
@@ -93,6 +100,10 @@ struct ReminderEditorView: View {
                     }
                 }
                 repeatRow
+                if draft.repeats {
+                    repeatCountField
+                    repeatIntervalField
+                }
                 field("Приклад сповіщення") {
                     preview
                 }
@@ -118,21 +129,19 @@ struct ReminderEditorView: View {
         .onChange(of: amountText) { _, text in
             draft.amount = Int(text) ?? 0
         }
+        .onChange(of: repeatCountText) { _, text in
+            draft.repeatCount = Int(text) ?? 0
+        }
+        .onChange(of: repeatIntervalText) { _, text in
+            draft.repeatIntervalAmount = Int(text) ?? 0
+        }
     }
 
     /// «Через»: поле числа й одиниці.
     private var durationField: some View {
         field("Через") {
-            // На великих розмірах шрифту поле числа — окремим рядком над одиницями.
-            let layout = typeSize.isAccessibilitySize
-                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
-                : AnyLayout(HStackLayout(spacing: 10))
-            layout {
-                let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
-                ReminderAmountField(text: $amountText, isFocused: $isAmountFocused)
-                    .frame(width: amountFieldWidth, height: amountFieldHeight)
-                    .background(Theme.surface, in: shape)
-                    .overlay(shape.strokeBorder(Theme.ink, lineWidth: 2).opacity(isAmountFocused ? 1 : 0))
+            numberWithUnits(ReminderAmountField(text: $amountText, isFocused: $isAmountFocused),
+                            isFocused: isAmountFocused) {
                 OptionRow(
                     options: [ReminderUnit.minutes, .hours, .days],
                     selection: $draft.unit,
@@ -142,6 +151,103 @@ struct ReminderEditorView: View {
                 )
             }
         }
+    }
+
+    /// «Скільки разів»: задане число повторів або «Поки не перемкну». Під варіантом — поле числа
+    /// зі словом «рази» чи рядок про ліміт iOS.
+    private var repeatCountField: some View {
+        let length = Binding<RepeatLength>(
+            get: { draft.repeatsUntilToggled ? .untilToggled : .count },
+            set: { draft.repeatsUntilToggled = $0 == .untilToggled }
+        )
+        return field("Скільки разів") {
+            VStack(alignment: .leading, spacing: 8) {
+                OptionRow(
+                    options: [RepeatLength.count, .untilToggled],
+                    selection: length,
+                    title: \.title,
+                    identifier: { "reminderRepeatCountOption_\($0.rawValue)" }
+                )
+                if draft.repeatsUntilToggled {
+                    note("iPhone тримає до 64 сповіщень наперед, тож повтори поповнюються, коли відкриваєш застосунок.")
+                        .accessibilityIdentifier("reminderRepeatUntilToggledNote")
+                } else {
+                    HStack(spacing: 10) {
+                        styledNumberField(
+                            ReminderAmountField(text: $repeatCountText, isFocused: $isRepeatCountFocused,
+                                                maxDigits: 2, fieldIdentifier: "reminderRepeatCountField",
+                                                doneButtonIdentifier: "reminderRepeatCountDoneButton",
+                                                fieldLabel: "Скільки разів"),
+                            isFocused: isRepeatCountFocused
+                        )
+                        // Для VoiceOver досить підпису поля.
+                        Text(ReminderFormatting.timesWord(draft.repeatCount))
+                            .font(.body.weight(.medium))
+                            .foregroundStyle(Theme.ink)
+                            .accessibilityHidden(true)
+                    }
+                    if !ReminderRepeatSettings.countRange.contains(draft.repeatCount) {
+                        note("Вкажіть число від 1 до 30")
+                    }
+                }
+            }
+        }
+    }
+
+    /// «Кожні»: поле інтервалу повторів і одиниці.
+    private var repeatIntervalField: some View {
+        field("Кожні") {
+            VStack(alignment: .leading, spacing: 8) {
+                numberWithUnits(
+                    ReminderAmountField(text: $repeatIntervalText, isFocused: $isRepeatIntervalFocused,
+                                        fieldIdentifier: "reminderRepeatIntervalField",
+                                        doneButtonIdentifier: "reminderRepeatIntervalDoneButton",
+                                        fieldLabel: "Інтервал повторів"),
+                    isFocused: isRepeatIntervalFocused
+                ) {
+                    OptionRow(
+                        options: [ReminderRepeatUnit.minutes, .hours],
+                        selection: $draft.repeatIntervalUnit,
+                        title: \.shortTitle,
+                        accessibilityTitle: \.title,
+                        identifier: { "reminderRepeatIntervalUnitOption_\($0.rawValue)" }
+                    )
+                }
+                if !ReminderRepeatSettings.intervalRange.contains(draft.repeatIntervalAmount) {
+                    note("Вкажіть число від 1 до 999")
+                }
+            }
+        }
+    }
+
+    /// Поле числа й одиниці поруч; на великих розмірах шрифту поле — окремим рядком над одиницями.
+    private func numberWithUnits(_ field: ReminderAmountField, isFocused: Bool,
+                                 @ViewBuilder units: () -> some View) -> some View {
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+            : AnyLayout(HStackLayout(spacing: 10))
+        return layout {
+            styledNumberField(field, isFocused: isFocused)
+            units()
+        }
+    }
+
+    /// Поле числа на картці; поки в ньому курсор — обвідка.
+    private func styledNumberField(_ field: ReminderAmountField, isFocused: Bool) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
+        return field
+            .frame(width: amountFieldWidth, height: amountFieldHeight)
+            .background(Theme.surface, in: shape)
+            .overlay(shape.strokeBorder(Theme.ink, lineWidth: 2).opacity(isFocused ? 1 : 0))
+    }
+
+    /// Дрібний сірий текст під полем.
+    private func note(_ text: String) -> some View {
+        Text(text)
+            .font(.footnote)
+            .foregroundStyle(Theme.muted)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, 4)
     }
 
     /// Календар у поясі, в якому коліщатко показує час.
@@ -168,7 +274,8 @@ struct ReminderEditorView: View {
     }
 
     /// На великих розмірах шрифту тумблер — під текстом, щоб «Повторювати» не рвалося. Для «у певний час»
-    /// з повтором — примітка, що повтори плануються лише на тиждень.
+    /// з повтором — примітка, що повтори плануються лише на тиждень. Як саме повторювати — нижче,
+    /// у «Скільки разів» і «Кожні».
     private var repeatRow: some View {
         VStack(alignment: .leading, spacing: 8) {
             if typeSize.isAccessibilitySize {
@@ -198,17 +305,12 @@ struct ReminderEditorView: View {
     }
 
     private var repeatText: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            // Одне довге слово: на найбільших розмірах шрифту трохи зменшується, а не рветься.
-            Text("Повторювати")
-                .font(.body.weight(.medium))
-                .foregroundStyle(Theme.ink)
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
-            Text("Ще 2 рази, кожні 10 хв")
-                .font(.footnote)
-                .foregroundStyle(Theme.muted)
-        }
+        // Одне довге слово: на найбільших розмірах шрифту трохи зменшується, а не рветься.
+        Text("Повторювати")
+            .font(.body.weight(.medium))
+            .foregroundStyle(Theme.ink)
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
     }
 
     /// Доріжка ввімкненого тумблера — колір тексту теми: контрастна до картки і в світлій, і в темній темі.
@@ -234,7 +336,7 @@ struct ReminderEditorView: View {
                     .accessibilityIdentifier("reminderPreviewTitle")
                 Text(previewBody)
                     .font(.subheadline)
-                    .foregroundStyle(draft.canSave ? Theme.ink : Theme.muted)
+                    .foregroundStyle(draft.isTimingValid ? Theme.ink : Theme.muted)
                     .accessibilityIdentifier("reminderPreviewBody")
                 Text("Кнопка «Перемкнути» в сповіщенні перемикає, не відкриваючи застосунок.")
                     .font(.footnote)
@@ -247,9 +349,10 @@ struct ReminderEditorView: View {
         .background(Theme.surface, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
     }
 
-    /// Для «у певний час» — за поточним станом перемикача, як і в запланованому сповіщенні.
+    /// Для «у певний час» — за поточним станом перемикача, як і в запланованому сповіщенні. Від повторів
+    /// не залежить: некоректні числа в них підказує текст під полем.
     private var previewBody: String {
-        guard draft.canSave else {
+        guard draft.isTimingValid else {
             return draft.kind == .atTime ? "Виберіть хоча б один день" : "Вкажіть число від 1 до 999"
         }
         return draft.previewBody(isOn: item.isOn)
@@ -413,6 +516,37 @@ private struct WrappingRowsLayout: Layout {
             let x = bounds.minX + CGFloat(index % columns) * (item.width + gap)
             let y = bounds.minY + CGFloat(index / columns) * (item.height + spacing)
             subview.place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(item))
+        }
+    }
+}
+
+/// «Скільки разів»: задане число повторів чи «Поки не перемкну» (`ReminderRuleDraft.repeatsUntilToggled`).
+private enum RepeatLength: String {
+    case count
+    case untilToggled
+
+    var title: String {
+        switch self {
+        case .count: "Кількість"
+        case .untilToggled: "Поки не перемкну"
+        }
+    }
+}
+
+private extension ReminderRepeatUnit {
+    /// Підпис кнопки: «хв», «год».
+    var shortTitle: String {
+        switch self {
+        case .minutes: "хв"
+        case .hours: "год"
+        }
+    }
+
+    /// Для VoiceOver.
+    var title: String {
+        switch self {
+        case .minutes: "хвилини"
+        case .hours: "години"
         }
     }
 }

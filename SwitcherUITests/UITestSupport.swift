@@ -43,7 +43,7 @@ enum AccessibilityID {
     static let switchScreenToggle = "switchScreenToggle"
     // Розділ «Нагадування» на екрані перемикача
     static let addReminderButton = "addReminderButton"
-    /// Рядок правила (кнопка, мітка — текст рядка, наприклад «Через 30 хв, коли увімкнено · повтор»).
+    /// Рядок правила (кнопка, мітка — текст рядка, наприклад «Через 30 хв, коли увімкнено · 2 рази кожні 10 хв»).
     static let reminderRow = "reminderRow"
     /// Напис «Сповіщення вимкнено» (лише коли дозвіл відмовлено).
     static let notificationsDisabledNotice = "notificationsDisabledNotice"
@@ -78,6 +78,24 @@ enum AccessibilityID {
     static func reminderWeekday(_ day: String) -> String { "reminderWeekday_\(day)" }
     /// Примітка під «Повторювати» про повтори на тиждень наперед (лише «у певний час» з увімкненим повтором).
     static let reminderRepeatWeekNote = "reminderRepeatWeekNote"
+    // Гнучкі повтори: блоки «Скільки разів» і «Кожні» — лише коли «Повторювати» увімкнено (для обох типів).
+    /// «Скільки разів»: кнопка-варіант `"reminderRepeatCountOption_" + count|untilToggled` (`OptionRow`, як вибір
+    /// типу): `count` — кількість у полі числа, `untilToggled` — «Поки не перемкну»; вибрана має рису `isSelected`.
+    static func reminderRepeatCountOption(_ option: String) -> String { "reminderRepeatCountOption_\(option)" }
+    /// Поле кількості повторів 1…30 (`UITextField`, числова клавіатура, як поле «Через»); є принаймні тоді,
+    /// коли вибрано варіант `count`.
+    static let reminderRepeatCountField = "reminderRepeatCountField"
+    /// «Готово» на панелі над клавіатурою поля кількості.
+    static let reminderRepeatCountDoneButton = "reminderRepeatCountDoneButton"
+    /// Рядок під «Поки не перемкну» (лише коли цей варіант вибрано).
+    static let reminderRepeatUntilToggledNote = "reminderRepeatUntilToggledNote"
+    /// «Кожні»: поле інтервалу 1…999 (`UITextField`, числова клавіатура).
+    static let reminderRepeatIntervalField = "reminderRepeatIntervalField"
+    /// «Готово» на панелі над клавіатурою поля інтервалу.
+    static let reminderRepeatIntervalDoneButton = "reminderRepeatIntervalDoneButton"
+    /// «Кожні»: кнопка одиниці `"reminderRepeatIntervalUnitOption_" + ReminderRepeatUnit.rawValue` (`minutes` — «хв»,
+    /// `hours` — «год»); вибрана має рису `isSelected`.
+    static func reminderRepeatIntervalUnitOption(_ unit: String) -> String { "reminderRepeatIntervalUnitOption_\(unit)" }
     /// Лише в тестовому режимі: невидимий елемент, `accessibilityValue` якого — тексти запланованих
     /// у центрі в пам'яті сповіщень у порядку часу спрацювання, через "\n"; порожньо, якщо нічого.
     static let pendingRemindersProbe = "pendingRemindersProbe"

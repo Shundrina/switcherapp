@@ -7,7 +7,8 @@ import Testing
 // у вікні правила й чернетка правила (`ReminderRuleDraft`), яку редагує вікно.
 
 /// Текст рядка правила: «Через 30 хв, коли увімкнено», «Через 2 год, коли вимкнено»,
-/// «Через 3 дні без перемикань»; з повтором — « · повтор».
+/// «Через 3 дні без перемикань»; з повтором (за замовчуванням — 2 рази кожні 10 хв) — « · 2 рази кожні 10 хв»
+/// (гнучкі повтори — `ReminderRepeatSummaryTests`).
 @MainActor
 struct ReminderRuleSummaryTests {
     @Test(arguments: [
@@ -29,10 +30,10 @@ struct ReminderRuleSummaryTests {
     }
 
     @Test(arguments: [
-        (ReminderCondition.on, 30, ReminderUnit.minutes, "Через 30 хв, коли увімкнено · повтор"),
-        (ReminderCondition.off, 2, ReminderUnit.hours, "Через 2 год, коли вимкнено · повтор"),
-        (ReminderCondition.always, 3, ReminderUnit.days, "Через 3 дні без перемикань · повтор"),
-        (ReminderCondition.always, 150, ReminderUnit.minutes, "Через 150 хв без перемикань · повтор")
+        (ReminderCondition.on, 30, ReminderUnit.minutes, "Через 30 хв, коли увімкнено · 2 рази кожні 10 хв"),
+        (ReminderCondition.off, 2, ReminderUnit.hours, "Через 2 год, коли вимкнено · 2 рази кожні 10 хв"),
+        (ReminderCondition.always, 3, ReminderUnit.days, "Через 3 дні без перемикань · 2 рази кожні 10 хв"),
+        (ReminderCondition.always, 150, ReminderUnit.minutes, "Через 150 хв без перемикань · 2 рази кожні 10 хв")
     ])
     func summaryWithRepeat(condition: ReminderCondition, amount: Int, unit: ReminderUnit, expected: String) {
         #expect(ReminderFormatting.ruleSummary(condition: condition, amount: amount, unit: unit, repeats: true) == expected)

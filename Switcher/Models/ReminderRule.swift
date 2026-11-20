@@ -55,6 +55,48 @@ nonisolated enum ReminderUnit: String, Sendable {
     }
 }
 
+/// Одиниця інтервалу повторів: лише хвилини й години.
+nonisolated enum ReminderRepeatUnit: String, Sendable {
+    case minutes
+    case hours
+
+    /// Скільки хвилин в одній одиниці.
+    var minutes: Int {
+        switch self {
+        case .minutes: 1
+        case .hours: 60
+        }
+    }
+}
+
+/// Повтори правила після першого нагадування: скільки (або «поки не перемкну») і як часто.
+/// Спільні межі для вікна правила, планувальника й рядка правила.
+nonisolated struct ReminderRepeatSettings: Equatable, Sendable {
+    /// Скільки повторів можна ввести.
+    static let countRange = 1...30
+    /// Скільки хвилин чи годин може бути в інтервалі.
+    static let intervalRange = 1...999
+    /// Повтори за замовчуванням — 2 рази кожні 10 хв, як у правил до гнучких повторів. Звідси беруть значення
+    /// чернетка, знімок і рядок правила; поля `ReminderRule` мають ті самі значення літералами.
+    static let standard = ReminderRepeatSettings(count: 2, untilToggled: false, intervalAmount: 10,
+                                                 intervalUnit: .minutes)
+
+    var count: Int
+    var untilToggled: Bool
+    var intervalAmount: Int
+    var intervalUnit: ReminderRepeatUnit
+
+    /// Чи плануються повтори: інтервал 1…999 і, крім «поки не перемкну», кількість 1…30.
+    var isValid: Bool {
+        Self.intervalRange.contains(intervalAmount) && (untilToggled || Self.countRange.contains(count))
+    }
+
+    /// Інтервал у хвилинах (для валідних значень).
+    var intervalMinutes: Int {
+        intervalAmount * intervalUnit.minutes
+    }
+}
+
 /// Правило нагадування перемикача. Тип, умова й одиниця зберігаються сирими рядками, як значок
 /// і колір перемикача; невідоме збережене значення читається як значення за замовчуванням нижче.
 @Model
@@ -65,8 +107,18 @@ final class ReminderRule {
     var conditionRaw: String = "always"
     var amount: Int = 1
     var unitRaw: String = "hours"
-    /// Чи надсилати ще два нагадування через 10 і 20 хв після першого.
+    /// Чи повторювати нагадування — як саме, задають поля `repeat…` нижче.
     var repeats: Bool = true
+    /// Скільки повторів після першого нагадування (1…30); для «поки не перемкну» не важить.
+    /// Значення за замовчуванням полів `repeat…` — `ReminderRepeatSettings.standard`; тут літералами,
+    /// як і решта полів моделі.
+    var repeatCount: Int = 2
+    /// «Поки не перемкну»: повтори без кінця, скільки влазить у ліміт iOS.
+    var repeatsUntilToggled: Bool = false
+    /// Інтервал повторів — `repeatIntervalAmount` (1…999) одиниць `repeatIntervalUnitRaw`; повтор k —
+    /// через k інтервалів після першого нагадування. Старі правила — 2 повтори кожні 10 хв, як і було.
+    var repeatIntervalAmount: Int = 10
+    var repeatIntervalUnitRaw: String = "minutes"
     /// Година й хвилина правила «у певний час» на годиннику в поясі календаря.
     var hour: Int = 9
     var minute: Int = 0
@@ -128,14 +180,27 @@ final class ReminderRule {
         set { weekdayMask = newValue.rawValue }
     }
 
+    /// Одиниця інтервалу повторів; невідоме збережене значення читається як хвилини.
+    var repeatIntervalUnit: ReminderRepeatUnit {
+        get { ReminderRepeatUnit(rawValue: repeatIntervalUnitRaw) ?? .minutes }
+        set { repeatIntervalUnitRaw = newValue.rawValue }
+    }
+
+    /// Повтори правила одним значенням.
+    var repeatSettings: ReminderRepeatSettings {
+        ReminderRepeatSettings(count: repeatCount, untilToggled: repeatsUntilToggled,
+                               intervalAmount: repeatIntervalAmount, intervalUnit: repeatIntervalUnit)
+    }
+
     /// Рядок правила на екрані перемикача (див. `ReminderFormatting.ruleSummary`).
     var summary: String {
         switch kind {
         case .afterDuration:
-            ReminderFormatting.ruleSummary(condition: condition, amount: amount, unit: unit, repeats: repeats)
+            ReminderFormatting.ruleSummary(condition: condition, amount: amount, unit: unit, repeats: repeats,
+                                           settings: repeatSettings)
         case .atTime:
             ReminderFormatting.ruleSummary(condition: condition, hour: hour, minute: minute, weekdays: weekdays,
-                                           repeats: repeats)
+                                           repeats: repeats, settings: repeatSettings)
         }
     }
 
@@ -144,10 +209,15 @@ final class ReminderRule {
         switch kind {
         case .afterDuration:
             ReminderFormatting.ruleSummaryForDisplay(condition: condition, amount: amount, unit: unit,
-                                                     repeats: repeats)
+                                                     repeats: repeats, settings: repeatSettings)
         case .atTime:
             ReminderFormatting.ruleSummaryForDisplay(condition: condition, hour: hour, minute: minute,
-                                                     weekdays: weekdays, repeats: repeats)
+                                                     weekdays: weekdays, repeats: repeats, settings: repeatSettings)
         }
+    }
+
+    /// Видимий текст рядка правила на найбільших розмірах шрифту (див. `ReminderFormatting.largeTextSummary`).
+    var summaryForLargeText: String {
+        ReminderFormatting.largeTextSummary(summaryForDisplay)
     }
 }
