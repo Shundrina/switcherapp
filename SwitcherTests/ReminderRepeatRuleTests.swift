@@ -7,7 +7,7 @@ import Testing
 // за замовчуванням (CloudKit-сумісно; старі правила після легкої міграції — 2 повтори кожні 10 хв):
 // - `repeatCount: Int = 2` — скільки повторів після першого нагадування (1…30);
 // - `repeatsUntilToggled: Bool = false` — «Поки не перемкну»;
-// - `repeatIntervalAmount: Int = 10` (1…999);
+// - `repeatIntervalAmount: Int = 10` (1…120 і для хв, і для год);
 // - `repeatIntervalUnitRaw: String = "minutes"` і обчислювана `repeatIntervalUnit: ReminderRepeatUnit`
 //   (новий тип `nonisolated enum ReminderRepeatUnit: String, Sendable { case minutes, hours }` — лише хв і год,
 //   без днів); невідоме збережене значення (зокрема "days") читається як хвилини — значення за замовчуванням.

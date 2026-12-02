@@ -214,7 +214,7 @@ struct ReminderEditorView: View {
                     )
                 }
                 if !ReminderRepeatSettings.intervalRange.contains(draft.repeatIntervalAmount) {
-                    note("Вкажіть число від 1 до 999")
+                    note("Вкажіть число від 1 до 120")
                 }
             }
         }

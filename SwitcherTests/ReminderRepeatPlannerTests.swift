@@ -20,8 +20,8 @@ import Testing
 // гасяться перемиканням о T чи пізніше; збіг до `editedAt` пропускається; повтори минулого збігу, що ще
 // після `now`, плануються (для «поки не перемкну» — збіги до 7 днів назад). id — `.<секунди T>.<k>`.
 //
-// Невалідні значення (кількість поза 1…30 без «поки не перемкну», інтервал поза 1…999) — повторів немає,
-// перше нагадування лишається.
+// Невалідні значення (кількість поза 1…30 без «поки не перемкну», інтервал поза 1…120 — і для хв, і для год) —
+// повторів немає, перше нагадування лишається.
 //
 // Ліміт 64: (1) повторювані перші нагадування «у певний час», (2) решта перших нагадувань,
 // (3) скінченні повтори, (4) повтори «поки не перемкну»; у межах групи — найраніші. Результат — за датою.
@@ -143,20 +143,19 @@ struct ReminderRepeatAfterDurationPlannerTests {
         #expect(result.map(\.body) == Array(repeating: "Не перемикали вже 3 дні", count: 3))
     }
 
-    // Найбільший інтервал (999) — ще дозволено, і для хвилин, і для годин.
+    // Найбільший інтервал (120) — ще дозволено, і для хвилин, і для годин.
     @Test func largestIntervalInMinutes() {
-        let result = plan([gas([rule(count: 2, every: 999)])], now: nov(11, 8, 5))
+        let result = plan([gas([rule(count: 2, every: 120)])], now: nov(11, 8, 5))
 
-        let first = nov(11, 8, 30)
-        #expect(result.map(\.date) == [first, first.addingTimeInterval(minutes(999)), first.addingTimeInterval(minutes(1998))])
-        #expect(result.map(\.body) == ["Увімкнено вже 30 хв", "Увімкнено вже 17 год 9 хв", "Увімкнено вже 33 год 48 хв"])
+        #expect(result.map(\.date) == [nov(11, 8, 30), nov(11, 10, 30), nov(11, 12, 30)])
+        #expect(result.map(\.body) == ["Увімкнено вже 30 хв", "Увімкнено вже 2 год 30 хв", "Увімкнено вже 4 год 30 хв"])
     }
 
     @Test func largestIntervalInHours() {
-        let result = plan([gas([rule(count: 1, every: 999, .hours)])], now: nov(11, 8, 5))
+        let result = plan([gas([rule(count: 1, every: 120, .hours)])], now: nov(11, 8, 5))
 
-        #expect(result.map(\.date) == [nov(11, 8, 30), nov(11, 8, 30).addingTimeInterval(hours(999))])
-        #expect(result.last?.body == "Увімкнено вже 999 год 30 хв")
+        #expect(result.map(\.date) == [nov(11, 8, 30), nov(16, 8, 30)])
+        #expect(result.last?.body == "Увімкнено вже 120 год 30 хв")
     }
 
     // Запізніле правило: повтори — від нагадування через 1 хв після зміни, текст — фактичний прожитий час.
@@ -191,7 +190,8 @@ struct ReminderRepeatAfterDurationPlannerTests {
     // MARK: Межі значень
 
     nonisolated static let validBoundaries: [(Int, Int, ReminderRepeatUnit)] = [
-        (1, 1, .minutes), (30, 1, .minutes), (1, 999, .minutes), (30, 999, .minutes), (1, 1, .hours), (30, 999, .hours)
+        (1, 1, .minutes), (30, 1, .minutes), (1, 120, .minutes), (30, 120, .minutes), (1, 1, .hours), (1, 120, .hours),
+        (30, 120, .hours)
     ]
 
     @Test(arguments: validBoundaries)
@@ -205,11 +205,12 @@ struct ReminderRepeatAfterDurationPlannerTests {
 
     nonisolated static let invalidValues: [(Int, Int, ReminderRepeatUnit)] = [
         (0, 10, .minutes), (-1, 10, .minutes), (31, 10, .minutes), (Int.max, 10, .minutes), (Int.min, 10, .minutes),
-        (2, 0, .minutes), (2, -5, .minutes), (2, 1000, .minutes), (2, Int.max, .minutes), (2, Int.min, .minutes),
-        (2, 0, .hours), (2, 1000, .hours), (2, Int.max, .hours)
+        (2, 0, .minutes), (2, -5, .minutes), (2, 121, .minutes), (2, 999, .minutes), (2, Int.max, .minutes),
+        (2, Int.min, .minutes),
+        (2, 0, .hours), (2, 121, .hours), (2, 999, .hours), (2, Int.max, .hours)
     ]
 
-    // Невалідна кількість чи інтервал — без повторів і без падіння; перше нагадування лишається.
+    // Невалідна кількість чи інтервал (перший недозволений інтервал — 121, і для хв, і для год) — без повторів і без падіння; перше нагадування лишається.
     @Test(arguments: invalidValues)
     func invalidRepeatSettingsKeepOnlyFirstReminder(count: Int, interval: Int, intervalUnit: ReminderRepeatUnit) {
         let result = plan([gas([rule(count: count, every: interval, intervalUnit)])], now: nov(11, 8, 5))
@@ -218,7 +219,8 @@ struct ReminderRepeatAfterDurationPlannerTests {
         #expect(result.map(\.date) == [nov(11, 8, 30)])
     }
 
-    @Test(arguments: [(0, ReminderRepeatUnit.minutes), (1000, .minutes), (-1, .hours), (Int.max, .hours)])
+    @Test(arguments: [(0, ReminderRepeatUnit.minutes), (121, .minutes), (999, .minutes), (-1, .hours), (121, .hours),
+                      (999, .hours), (Int.max, .hours)])
     func untilToggledWithInvalidIntervalKeepsOnlyFirstReminder(interval: Int, intervalUnit: ReminderRepeatUnit) {
         let result = plan([gas([rule(untilToggled: true, every: interval, intervalUnit)])], now: nov(11, 8, 5))
 
@@ -360,11 +362,12 @@ struct ReminderRepeatAtTimePlannerTests {
         #expect(oneShots(result).map(\.id) == (9...15).map { repeatID(match: nov($0, 9, 0), 1) })
     }
 
-    // Повтор може перейти через північ, але не далі наступного збігу (зокрема й збігу поза тижнем).
+    // Повтор може перейти через північ, але не далі наступного збігу (зокрема й збігу поза тижнем):
+    // кожні 16 год — перший повтор о 01:00 наступної доби, другий (17:00) уже після наступного збігу.
     @Test func repeatsCrossMidnightButStopBeforeNextMatch() {
-        let result = plan([gas([atTime(count: 3, every: 999)])], now: nov(9, 8, 0))
+        let result = plan([gas([atTime(count: 3, every: 16, .hours)])], now: nov(9, 8, 0))
 
-        #expect(oneShots(result).map(\.date) == (10...16).map { nov($0, 1, 39) })
+        #expect(oneShots(result).map(\.date) == (10...16).map { nov($0, 1, 0) })
         #expect(oneShots(result).map(\.id) == (9...15).map { repeatID(match: nov($0, 9, 0), 1) })
     }
 
@@ -403,6 +406,14 @@ struct ReminderRepeatAtTimePlannerTests {
         #expect(Array(repeats.map(\.id).prefix(22)) == (1...22).map { repeatID(match: match, $0) })
         #expect(repeats.dropFirst(22).first?.id == repeatID(match: kyiv(3, 29, 9, 0), 1))
         #expect(repeats.dropFirst(22).first?.date == kyiv(3, 29, 10, 0))
+    }
+
+    // Найбільший інтервал (120 год) ще дозволено: збіг у понеділок 09:00 — повтор у суботу 09:00.
+    @Test func largestIntervalInHours() {
+        let result = plan([gas([atTime(on: .monday, count: 1, every: 120, .hours)])], now: nov(9, 8, 0))
+
+        #expect(oneShots(result).map(\.date) == [nov(14, 9, 0)])
+        #expect(oneShots(result).map(\.id) == [repeatID(match: nov(9, 9, 0), 1)])
     }
 
     // MARK: Повтори минулого збігу
@@ -495,10 +506,20 @@ struct ReminderRepeatAtTimePlannerTests {
 
     // MARK: Невалідні значення
 
-    @Test(arguments: [(0, false, 10), (31, false, 10), (-1, false, 10), (2, false, 0), (2, false, 1000),
-                      (2, true, 0), (2, true, 1000)])
+    @Test(arguments: [(0, false, 10), (31, false, 10), (-1, false, 10), (2, false, 0), (2, false, 121),
+                      (2, false, 999), (2, true, 0), (2, true, 121), (2, true, 999)])
     func invalidRepeatSettingsKeepOnlyFirstReminder(count: Int, untilToggled: Bool, interval: Int) {
         let rule = atTime(on: .monday, count: count, untilToggled: untilToggled, every: interval)
+
+        let result = plan([gas([rule])], now: nov(9, 8, 0))
+
+        #expect(result.map(\.id) == [weekdayID(2)])
+    }
+
+    // Інтервал 121 год — так само невалідний: повторів немає.
+    @Test(arguments: [false, true])
+    func intervalAboveLimitInHoursKeepsOnlyFirstReminder(untilToggled: Bool) {
+        let rule = atTime(on: .monday, count: 1, untilToggled: untilToggled, every: 121, .hours)
 
         let result = plan([gas([rule])], now: nov(9, 8, 0))
 

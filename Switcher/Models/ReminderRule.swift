@@ -75,7 +75,7 @@ nonisolated struct ReminderRepeatSettings: Equatable, Sendable {
     /// Скільки повторів можна ввести.
     static let countRange = 1...30
     /// Скільки хвилин чи годин може бути в інтервалі.
-    static let intervalRange = 1...999
+    static let intervalRange = 1...120
     /// Повтори за замовчуванням — 2 рази кожні 10 хв, як у правил до гнучких повторів. Звідси беруть значення
     /// чернетка, знімок і рядок правила; поля `ReminderRule` мають ті самі значення літералами.
     static let standard = ReminderRepeatSettings(count: 2, untilToggled: false, intervalAmount: 10,
@@ -86,7 +86,7 @@ nonisolated struct ReminderRepeatSettings: Equatable, Sendable {
     var intervalAmount: Int
     var intervalUnit: ReminderRepeatUnit
 
-    /// Чи плануються повтори: інтервал 1…999 і, крім «поки не перемкну», кількість 1…30.
+    /// Чи плануються повтори: інтервал 1…120 і, крім «поки не перемкну», кількість 1…30.
     var isValid: Bool {
         Self.intervalRange.contains(intervalAmount) && (untilToggled || Self.countRange.contains(count))
     }
@@ -115,7 +115,7 @@ final class ReminderRule {
     var repeatCount: Int = 2
     /// «Поки не перемкну»: повтори без кінця, скільки влазить у ліміт iOS.
     var repeatsUntilToggled: Bool = false
-    /// Інтервал повторів — `repeatIntervalAmount` (1…999) одиниць `repeatIntervalUnitRaw`; повтор k —
+    /// Інтервал повторів — `repeatIntervalAmount` (1…120) одиниць `repeatIntervalUnitRaw`; повтор k —
     /// через k інтервалів після першого нагадування. Старі правила — 2 повтори кожні 10 хв, як і було.
     var repeatIntervalAmount: Int = 10
     var repeatIntervalUnitRaw: String = "minutes"

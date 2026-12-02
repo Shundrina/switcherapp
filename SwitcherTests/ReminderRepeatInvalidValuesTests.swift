@@ -4,7 +4,7 @@ import Testing
 @testable import Switcher
 
 // Некоректні значення гнучких повторів (рішення 2026-11-19 до беклогу «Гнучкі повтори»):
-// - Чернетка: кількість поза 1…30 чи інтервал поза 1…999, які не заважають зберегти («Поки не перемкну»
+// - Чернетка: кількість поза 1…30 чи інтервал поза 1…120, які не заважають зберегти («Поки не перемкну»
 //   або «Повторювати» вимкнено), у правило не записуються — лишаються попередні значення правила (у новому —
 //   за замовчуванням, 2 і 10), як число «Через» у правилі «у певний час». Коректні значення поруч
 //   записуються. `editedAt` оновлюється лише тоді, коли записане значення справді змінилося.
@@ -72,7 +72,7 @@ struct ReminderRepeatInvalidDraftTests {
         var draft = ReminderRuleDraft(rule: rule)
         draft.repeats = false
         draft.repeatCount = 0
-        draft.repeatIntervalAmount = 1000
+        draft.repeatIntervalAmount = 121
         draft.repeatIntervalUnit = .minutes
 
         #expect(draft.canSave)
@@ -140,7 +140,7 @@ struct ReminderRepeatInvalidDraftTests {
         draft.repeats = false
         draft.repeatsUntilToggled = false
         draft.repeatCount = 0
-        draft.repeatIntervalAmount = 1000
+        draft.repeatIntervalAmount = 121
         let plain = draft.makeRule(at: savedAt)
         context.insert(endless)
         context.insert(plain)
@@ -180,8 +180,8 @@ struct ReminderRepeatInvalidSummaryTests {
     }
 
     // Некоректні повтори планувальник не планує — і в рядку їх немає.
-    @Test(arguments: [(0, false, 10), (31, false, 10), (-1, false, 10), (2, false, 0), (2, false, 1000),
-                      (2, true, 0), (2, true, 1000), (0, false, 0)])
+    @Test(arguments: [(0, false, 10), (31, false, 10), (-1, false, 10), (2, false, 0), (2, false, 121),
+                      (2, false, 999), (2, true, 0), (2, true, 121), (2, true, 999), (0, false, 0)])
     func invalidRepeatsHaveNoRepeatPart(count: Int, untilToggled: Bool, interval: Int) {
         #expect(afterDuration(count: count, untilToggled: untilToggled, interval: interval)
             == "Через 30 хв, коли увімкнено")
@@ -209,6 +209,31 @@ struct ReminderRepeatInvalidSummaryTests {
 
         rule.repeatsUntilToggled = true
         #expect(rule.summary == "Через 30 хв, коли увімкнено · кожні 10 хв, поки не перемкну")
+    }
+}
+
+// Межа інтервалу повторів — 1…120 і для хвилин, і для годин; кількість — 1…30 (без «поки не перемкну»).
+@MainActor
+struct ReminderRepeatSettingsValidityTests {
+    @Test(arguments: [ReminderRepeatUnit.minutes, .hours],
+          [(1, true), (120, true), (121, false), (999, false), (0, false)])
+    func intervalMustBeFromOneTo120(unit: ReminderRepeatUnit, values: (interval: Int, isValid: Bool)) {
+        let counted = ReminderRepeatSettings(count: 2, untilToggled: false, intervalAmount: values.interval,
+                                             intervalUnit: unit)
+        let endless = ReminderRepeatSettings(count: 2, untilToggled: true, intervalAmount: values.interval,
+                                             intervalUnit: unit)
+
+        #expect(counted.isValid == values.isValid)
+        #expect(endless.isValid == values.isValid)
+    }
+
+    // Кількість повторів не змінюється: 1…30.
+    @Test(arguments: [(1, true), (30, true), (0, false), (31, false)])
+    func countStaysFromOneTo30(count: Int, isValid: Bool) {
+        let settings = ReminderRepeatSettings(count: count, untilToggled: false, intervalAmount: 120,
+                                              intervalUnit: .hours)
+
+        #expect(settings.isValid == isValid)
     }
 }
 

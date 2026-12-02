@@ -9,7 +9,7 @@ import Testing
 // - `init(rule:)` бере їх з правила, `makeRule(at:)` і `apply(to:at:)` записують; зміна будь-якого з них
 //   у наявному правилі оновлює `editedAt`, «Зберегти» без змін — ні;
 // - `canSave` — false, якщо «Повторювати» увімкнено, а кількість (коли не «Поки не перемкну») поза 1…30
-//   чи інтервал поза 1…999; якщо «Повторювати» вимкнено — ці поля на `canSave` не впливають.
+//   чи інтервал поза 1…120 (і для хв, і для год); якщо «Повторювати» вимкнено — ці поля на `canSave` не впливають.
 // Приклад сповіщення від повторів не залежить.
 
 /// Одна зміна повторів у чернетці.
@@ -162,20 +162,22 @@ struct ReminderRepeatDraftTests {
     nonisolated static let repeatValidity: [(count: Int, untilToggled: Bool, interval: Int, canSave: Bool)] = [
         (2, false, 10, true),
         (1, false, 1, true),
-        (30, false, 999, true),
+        (30, false, 120, true),
         (0, false, 10, false),
         (-1, false, 10, false),
         (31, false, 10, false),
         (2, false, 0, false),
         (2, false, -1, false),
-        (2, false, 1000, false),
+        (2, false, 121, false),
+        (2, false, 999, false),
         // «Поки не перемкну»: кількість не важить, інтервал — так.
         (0, true, 10, true),
         (31, true, 10, true),
         (2, true, 1, true),
-        (2, true, 999, true),
+        (2, true, 120, true),
         (2, true, 0, false),
-        (2, true, 1000, false)
+        (2, true, 121, false),
+        (2, true, 999, false)
     ]
 
     @Test(arguments: [ReminderKind.afterDuration, .atTime], repeatValidity)
@@ -191,8 +193,19 @@ struct ReminderRepeatDraftTests {
         #expect(draft.canSave == values.canSave)
     }
 
+    // Межа інтервалу однакова для хвилин і годин: 120 — можна зберегти, 121 — ні.
+    @Test(arguments: [ReminderRepeatUnit.minutes, .hours], [(120, true), (121, false)])
+    func intervalLimitIsTheSameForMinutesAndHours(unit: ReminderRepeatUnit, values: (interval: Int, canSave: Bool)) {
+        var draft = ReminderRuleDraft()
+        draft.repeats = true
+        draft.repeatIntervalUnit = unit
+        draft.repeatIntervalAmount = values.interval
+
+        #expect(draft.canSave == values.canSave)
+    }
+
     // «Повторювати» вимкнено — невалідні повтори не заважають зберегти.
-    nonisolated static let invalidRepeats: [(count: Int, interval: Int)] = [(0, 10), (31, 10), (2, 0), (2, 1000), (0, 0)]
+    nonisolated static let invalidRepeats: [(count: Int, interval: Int)] = [(0, 10), (31, 10), (2, 0), (2, 121), (2, 999), (0, 0)]
 
     @Test(arguments: [ReminderKind.afterDuration, .atTime], invalidRepeats)
     func repeatSettingsDoNotMatterWhenNotRepeating(kind: ReminderKind, values: (count: Int, interval: Int)) {

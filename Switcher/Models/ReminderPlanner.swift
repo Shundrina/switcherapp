@@ -206,7 +206,7 @@ nonisolated enum ReminderPlanner {
         let payload = ReminderPayload(switchID: item.id, wasOn: item.isOn)
         func candidate(_ index: Int, extraMinutes: Int, priority: Priority) -> Candidate {
             let date = firstDate.addingTimeInterval(Double(extraMinutes) * 60)
-            // Для днів — цілі календарні дні до самого нагадування: повтор через 999 год чи «поки не перемкну»
+            // Для днів — цілі календарні дні до самого нагадування: повтор через 120 год чи «поки не перемкну»
             // приходить через кілька днів після першого.
             let elapsed = isLate || rule.unit == .days
                 ? ReminderFormatting.elapsed(from: reference, to: date, unit: rule.unit, calendar: calendar)

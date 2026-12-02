@@ -89,7 +89,7 @@ enum AccessibilityID {
     static let reminderRepeatCountDoneButton = "reminderRepeatCountDoneButton"
     /// Рядок під «Поки не перемкну» (лише коли цей варіант вибрано).
     static let reminderRepeatUntilToggledNote = "reminderRepeatUntilToggledNote"
-    /// «Кожні»: поле інтервалу 1…999 (`UITextField`, числова клавіатура).
+    /// «Кожні»: поле інтервалу 1…120 (`UITextField`, числова клавіатура).
     static let reminderRepeatIntervalField = "reminderRepeatIntervalField"
     /// «Готово» на панелі над клавіатурою поля інтервалу.
     static let reminderRepeatIntervalDoneButton = "reminderRepeatIntervalDoneButton"

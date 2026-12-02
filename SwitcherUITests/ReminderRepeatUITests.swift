@@ -1,7 +1,7 @@
 import XCTest
 
 /// Гнучкі повтори у вікні правила: коли «Повторювати» увімкнено (для обох типів) — «Скільки разів»
-/// (поле числа 1–30 або «Поки не перемкну» з рядком про ліміт iOS) і «Кожні» (поле 1–999 і «хв» / «год»);
+/// (поле числа 1–30 або «Поки не перемкну» з рядком про ліміт iOS) і «Кожні» (поле 1–120 і «хв» / «год»);
 /// коли вимкнено — блоків немає. Рядок правила описує повтори.
 /// Логіку (тексти, чернетка, план) перевіряють модульні тести `ReminderRepeat…Tests`; тут — те, що
 /// потребує натискань і введення.
@@ -10,6 +10,7 @@ final class ReminderRepeatUITests: XCTestCase {
     private let quietPeriod: TimeInterval = 3
     private let switchName = "Газ горить"
     private let untilToggledNoteText = "iPhone тримає до 64 сповіщень наперед, тож повтори поповнюються, коли відкриваєш застосунок."
+    private let intervalLimitNoteText = "Вкажіть число від 1 до 120"
     private let weekNoteText = "Повтори плануються на тиждень наперед. Якщо тиждень не відкривати застосунок, приходитиме лише перше нагадування."
 
     override func setUpWithError() throws {
@@ -184,6 +185,27 @@ final class ReminderRepeatUITests: XCTestCase {
         flip(toggle)
         XCTAssertTrue(waitForValue("0", of: toggle), "Повтор не вимкнувся натисканням")
         XCTAssertTrue(waitForEnabled(true, save), "Без повтору «Зберегти» неактивна через порожню кількість")
+    }
+
+    // MARK: - Межа інтервалу
+
+    /// «Кожні»: 121 → під полем «Вкажіть число від 1 до 120», «Зберегти» неактивна → 120 → підказки
+    /// немає, «Зберегти» активна.
+    @MainActor
+    func testIntervalAbove120ShowsNoteAndDisablesSave() throws {
+        let app = launchOnSwitchScreen()
+        openNewReminderEditor(in: app)
+        let save = app.buttons[AccessibilityID.reminderEditorSaveButton]
+        let note = app.staticTexts[intervalLimitNoteText]
+
+        replaceText(in: intervalField(in: app), named: "поля «Кожні»", with: "121", done: AccessibilityID.reminderRepeatIntervalDoneButton, in: app)
+        XCTAssertTrue(note.waitForExistence(timeout: uiTimeout), "Під «Кожні» з 121 немає «\(intervalLimitNoteText)»")
+        XCTAssertGreaterThan(note.frame.minY, intervalField(in: app).frame.minY, "Підказка не під полем «Кожні»")
+        XCTAssertTrue(waitForEnabled(false, save), "З інтервалом 121 «Зберегти» активна")
+
+        replaceText(in: intervalField(in: app), named: "поля «Кожні»", with: "120", done: AccessibilityID.reminderRepeatIntervalDoneButton, in: app)
+        XCTAssertTrue(note.waitForNonExistence(timeout: uiTimeout), "З інтервалом 120 лишилася підказка «\(intervalLimitNoteText)»")
+        XCTAssertTrue(waitForEnabled(true, save), "З інтервалом 120 «Зберегти» неактивна")
     }
 
     // MARK: - Перевірки
