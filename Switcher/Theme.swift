@@ -10,6 +10,10 @@ enum Theme {
     static let line = Color(light: 0xE3E5E9, dark: 0x2A2E36)
     static let bubble = Color(light: 0xF1F2F4, dark: 0x2A2E36)
     static let track = Color(light: 0x8A909C, dark: 0x6B7280)
+    /// Обвідка поля вводу, щоб воно не зливалося з кнопками-варіантами: не менше 3:1 на `surface`
+    /// і `background` в обох темах (у темній — 5,2:1 на `surface`), але помітно тьмяніша за `ink`,
+    /// яким обведене поле з курсором (у темній — 2,9:1 між ними).
+    static let fieldBorder = Color(light: 0x7C8290, dark: 0x8A909C)
     /// Текст і деталі на кольоровій картці; однаковий в обох темах.
     static let onTone = Color(hex: 0x16181D)
     /// Кружечок під значком-емодзі на кольоровій картці: світліший за картку, щоб темні емодзі

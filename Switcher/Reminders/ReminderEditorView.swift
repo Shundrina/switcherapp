@@ -224,7 +224,7 @@ struct ReminderEditorView: View {
     private func numberWithUnits(_ field: ReminderAmountField, isFocused: Bool,
                                  @ViewBuilder units: () -> some View) -> some View {
         let layout = typeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
             : AnyLayout(HStackLayout(spacing: 10))
         return layout {
             styledNumberField(field, isFocused: isFocused)
@@ -232,13 +232,14 @@ struct ReminderEditorView: View {
         }
     }
 
-    /// Поле числа на картці; поки в ньому курсор — обвідка.
+    /// Поле числа на картці з тонкою обвідкою, щоб не зливалося з кнопками-варіантами; поки в ньому
+    /// курсор — обвідка товща й темніша.
     private func styledNumberField(_ field: ReminderAmountField, isFocused: Bool) -> some View {
         let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
         return field
             .frame(width: amountFieldWidth, height: amountFieldHeight)
             .background(Theme.surface, in: shape)
-            .overlay(shape.strokeBorder(Theme.ink, lineWidth: 2).opacity(isFocused ? 1 : 0))
+            .overlay(shape.strokeBorder(isFocused ? Theme.ink : Theme.fieldBorder, lineWidth: isFocused ? 2 : 1.5))
     }
 
     /// Дрібний сірий текст під полем.
@@ -395,8 +396,9 @@ struct ReminderEditorView: View {
     }
 }
 
-/// Ряд кнопок-варіантів однакової ширини; вибраний — темний.
-/// На великих розмірах шрифту — вертикальним списком на всю ширину, щоб слова не рвалися.
+/// Сегментований вибір: варіанти однакової ширини в одній світлій доріжці, вибраний — темна плашка,
+/// що переїжджає між сегментами. Кожен сегмент — окрема кнопка на всю свою частину доріжки.
+/// На великих розмірах шрифту доріжка вертикальна на всю ширину, щоб слова не рвалися.
 private struct OptionRow<Value: Hashable>: View {
     let options: [Value]
     @Binding var selection: Value
@@ -404,10 +406,15 @@ private struct OptionRow<Value: Hashable>: View {
     var accessibilityTitle: KeyPath<Value, String>?
     let identifier: (Value) -> String
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Namespace private var thumb
+
+    /// Відступ плашки від країв доріжки; заокруглення плашки — менше на стільки ж, щоб краї йшли рівно.
+    private let inset: CGFloat = 4
+    private let cornerRadius: CGFloat = 14
 
     var body: some View {
         let isLarge = typeSize.isAccessibilitySize
-        let layout = isLarge ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
+        let layout = isLarge ? AnyLayout(VStackLayout(spacing: 0)) : AnyLayout(HStackLayout(spacing: 0))
         layout {
             ForEach(options, id: \.self) { option in
                 let isSelected = option == selection
@@ -420,13 +427,19 @@ private struct OptionRow<Value: Hashable>: View {
                         .lineLimit(isLarge ? nil : 2)
                         .minimumScaleFactor(isLarge ? 1 : 0.8)
                         .foregroundStyle(isSelected ? Theme.background : Theme.ink)
-                        .padding(.horizontal, isLarge ? 16 : 6)
-                        .padding(.vertical, isLarge ? 8 : 0)
+                        .padding(.horizontal, (isLarge ? 16 : 6) + inset)
+                        // `inset` — завжди: інакше дворядковий текст на великому шрифті вилазить за плашку.
+                        .padding(.vertical, (isLarge ? 8 : 0) + inset)
                         .frame(maxWidth: .infinity, minHeight: 52)
-                        .background(isSelected ? Theme.ink : Theme.surface,
-                                    in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        .background {
+                            if isSelected {
+                                RoundedRectangle(cornerRadius: cornerRadius - inset, style: .continuous)
+                                    .fill(Theme.ink)
+                                    .padding(inset)
+                                    .matchedGeometryEffect(id: "thumb", in: thumb)
+                            }
+                        }
                         .contentShape(Rectangle())
-                        .animation(.easeInOut(duration: 0.2), value: isSelected)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(option[keyPath: accessibilityTitle ?? title])
@@ -434,6 +447,8 @@ private struct OptionRow<Value: Hashable>: View {
                 .accessibilityIdentifier(identifier(option))
             }
         }
+        .background(Theme.surface, in: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+        .animation(.easeInOut(duration: 0.2), value: selection)
         .sensoryFeedback(.selection, trigger: selection)
     }
 }
