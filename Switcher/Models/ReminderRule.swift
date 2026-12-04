@@ -63,7 +63,7 @@ nonisolated struct ReminderRepeatSettings: Equatable, Sendable {
     static let countRange = 1...30
     static let intervalRange = 1...120
     /// 2 рази кожні 10 хв — як у правил до гнучких повторів. Поля `ReminderRule` мають ті самі значення
-    /// літералами — міняти разом.
+    /// літералами: ними читаються старі правила без цих полів, тож літерали не міняти разом зі `standard`.
     static let standard = ReminderRepeatSettings(count: 2, untilToggled: false, intervalAmount: 10,
                                                  intervalUnit: .minutes)
 

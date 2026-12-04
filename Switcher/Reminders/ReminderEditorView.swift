@@ -238,6 +238,7 @@ struct ReminderEditorView: View {
             .padding(.horizontal, 4)
     }
 
+    /// Коліщатко показує час у поясі `\.timeZone`, а не в поясі `\.calendar`: без цього година на коліщатку й у правилі могли б розійтися.
     private var clockCalendar: Calendar {
         var calendar = calendar
         calendar.timeZone = timeZone

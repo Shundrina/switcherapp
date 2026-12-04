@@ -32,6 +32,7 @@ nonisolated struct LaunchOptions: Equatable {
     /// Окремий набір UserDefaults тестового режиму: на iPhone користувачки екранні тести не чіпають її налаштувань.
     static let uiTestingDefaultsSuiteName = "UITesting"
 
+    /// Тестовий режим — лише в пам'яті: файл сховища не відкривається, тож тести на iPhone користувачки не чіпають її перемикачів.
     let isStoredInMemoryOnly: Bool
     let onboarding: Onboarding
     let addPreview: AddPreview
