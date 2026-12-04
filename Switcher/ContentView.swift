@@ -118,16 +118,7 @@ struct ContentView: View {
 
     private var emptyState: some View {
         VStack(spacing: 28) {
-            Capsule()
-                .fill(SwitchTone.amber.color)
-                .frame(width: 120, height: 72)
-                .overlay(alignment: .trailing) {
-                    Circle()
-                        .fill(Theme.onTone)
-                        .frame(width: 60, height: 60)
-                        .padding(6)
-                }
-                .accessibilityHidden(true)
+            EmptyStateToggle()
             VStack(spacing: 8) {
                 Text("Поки що жодного перемикача")
                     .font(.title2.bold())

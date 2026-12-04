@@ -10,6 +10,10 @@ enum LaunchArgument {
     static let notificationsDenied = "-UITestingNotificationsDenied"
     /// Разом з `uiTesting`: дозвіл на сповіщення надано (як і за замовчуванням у тестовому режимі).
     static let notificationsAllowed = "-UITestingNotificationsAllowed"
+    /// Разом з `uiTesting`: перед показом екранів стерти збережений стан перемикача-картинки в порожньому
+    /// стані (ключ у UserDefaults), тож він як на першому запуску — увімкнений. Без цього аргументу стан
+    /// береться збережений (так перевіряється збереження між запусками).
+    static let resetEmptyStateToggle = "-UITestingResetEmptyStateToggle"
 }
 
 /// Ідентифікатори доступності, на які спираються екранні тести.
@@ -18,6 +22,9 @@ enum AccessibilityID {
     static let addSwitchButton = "addSwitchButton"
     static let switchRowOpenButton = "switchRowOpenButton"
     static let switchRowToggle = "switchRowToggle"
+    /// Картинка-перемикач у порожньому стані списку (поки немає жодного перемикача): справжній перемикач
+    /// (`value` "1"/"0"), стан у UserDefaults, нічого не додає й не пише в історію.
+    static let emptyStateToggle = "emptyStateToggle"
     // Додавання (AddSwitchView)
     static let addSwitchNameField = "addSwitchNameField"
     static let addSwitchNameCounter = "addSwitchNameCounter"

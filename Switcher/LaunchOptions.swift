@@ -36,12 +36,21 @@ nonisolated struct LaunchOptions: Equatable {
     static let notificationsDeniedArgument = "-UITestingNotificationsDenied"
     /// Разом з `-UITesting`: дозвіл на сповіщення надано (так і за замовчуванням у тестовому режимі).
     static let notificationsAllowedArgument = "-UITestingNotificationsAllowed"
+    /// Разом з `-UITesting`: стерти збережений стан картинки-перемикача порожнього стану.
+    static let resetEmptyStateToggleArgument = "-UITestingResetEmptyStateToggle"
+    /// Окремий набір UserDefaults тестового режиму: на iPhone користувачки екранні тести не чіпають її налаштувань.
+    static let uiTestingDefaultsSuiteName = "UITesting"
 
     /// Сховище лише в пам'яті: порожнє на кожному запуску, дані користувача не зачіпає.
     let isStoredInMemoryOnly: Bool
     let onboarding: Onboarding
     let addPreview: AddPreview
     let notifications: Notifications
+    /// Перед показом екранів стерти стан картинки-перемикача (UserDefaults) — як на першому запуску.
+    let resetsEmptyStateToggle: Bool
+    /// Набір UserDefaults для `@AppStorage`: `nil` — `UserDefaults.standard`, інакше окремий набір
+    /// (зберігається між запусками, як і стандартний).
+    let defaultsSuiteName: String?
 
     /// `arguments` — як у `ProcessInfo.processInfo.arguments`: перший елемент — шлях до програми.
     /// Аргументи порівнюються повністю, тож схожі рядки тестовий режим не вмикають.
@@ -52,12 +61,25 @@ nonisolated struct LaunchOptions: Equatable {
             onboarding = .stored
             addPreview = .autoToggling
             notifications = .system
+            resetsEmptyStateToggle = false
+            defaultsSuiteName = nil
             return
         }
         isStoredInMemoryOnly = true
         addPreview = .alwaysOn
         onboarding = flags.contains(Self.showOnboardingArgument) ? .shown : .skipped
         notifications = .inMemory(permission: flags.contains(Self.notificationsDeniedArgument) ? .denied : .allowed)
+        resetsEmptyStateToggle = flags.contains(Self.resetEmptyStateToggleArgument)
+        defaultsSuiteName = Self.uiTestingDefaultsSuiteName
+    }
+
+    /// Сховище налаштувань режиму (для `.defaultAppStorage` і скидання стану в тестовому режимі).
+    var userDefaults: UserDefaults {
+        guard let defaultsSuiteName else { return .standard }
+        guard let defaults = UserDefaults(suiteName: defaultsSuiteName) else {
+            fatalError("Не вдалося відкрити набір налаштувань «\(defaultsSuiteName)»")
+        }
+        return defaults
     }
 
     /// Режим поточного процесу.

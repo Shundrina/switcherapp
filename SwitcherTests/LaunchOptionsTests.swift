@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import Switcher
 
@@ -311,5 +312,111 @@ struct LaunchOptionsNotificationsTests {
 
         #expect(options.isStoredInMemoryOnly == true)
         #expect(options.onboarding == .skipped)
+    }
+}
+
+/// Скидання збереженого стану картинки-перемикача порожнього стану (`LaunchOptions.resetsEmptyStateToggle`).
+/// Стан картинки — у UserDefaults, які між запусками екранних тестів не очищаються, тож тести починають
+/// з `-UITesting -UITestingResetEmptyStateToggle` (стан як на першому запуску). Скидання — лише разом
+/// з `-UITesting`: у звичайному запуску аргумент не стирає збережене користувачем. Сам `-UITesting`
+/// стан не скидає — інакше екранні тести не перевірили б збереження між запусками.
+@MainActor
+struct LaunchOptionsEmptyStateToggleTests {
+    private let executable = "/private/var/containers/Bundle/Application/X/Switcher.app/Switcher"
+
+    @Test func argumentName() {
+        #expect(LaunchOptions.resetEmptyStateToggleArgument == "-UITestingResetEmptyStateToggle")
+    }
+
+    @Test func normalLaunchDoesNotReset() {
+        #expect(LaunchOptions(arguments: [executable]).resetsEmptyStateToggle == false)
+        #expect(LaunchOptions(arguments: []).resetsEmptyStateToggle == false)
+    }
+
+    // Повторний запуск в екранному тесті для перевірки збереження — без скидання.
+    @Test func uiTestingAloneDoesNotReset() {
+        #expect(LaunchOptions(arguments: [executable, "-UITesting"]).resetsEmptyStateToggle == false)
+    }
+
+    @Test func uiTestingWithResetArgumentResets() {
+        #expect(LaunchOptions(arguments: [executable, "-UITesting", "-UITestingResetEmptyStateToggle"]).resetsEmptyStateToggle == true)
+        #expect(LaunchOptions(arguments: [executable, "-UITestingResetEmptyStateToggle", "-UITesting"]).resetsEmptyStateToggle == true)
+    }
+
+    // Захисний: без `-UITesting` аргумент не стирає стан користувача; схожі рядки теж нічого не скидають.
+    @Test(arguments: ["-UITestingResetEmptyStateToggle", "UITestingResetEmptyStateToggle", "-UITestingResetEmptyStateToggleFoo"])
+    func withoutExactArgumentsNothingIsReset(argument: String) {
+        #expect(LaunchOptions(arguments: [executable, argument]).resetsEmptyStateToggle == false)
+    }
+
+    @Test func similarResetArgumentWithUITestingDoesNotReset() {
+        #expect(LaunchOptions(arguments: [executable, "-UITesting", "-UITestingResetEmptyStateToggleFoo"]).resetsEmptyStateToggle == false)
+    }
+
+    // Скидання не змінює решти тестового режиму.
+    @Test func resetKeepsOtherTestingModes() {
+        let options = LaunchOptions(arguments: [executable, "-UITesting", "-UITestingResetEmptyStateToggle"])
+
+        #expect(options.isStoredInMemoryOnly == true)
+        #expect(options.onboarding == .skipped)
+        #expect(options.addPreview == .alwaysOn)
+        #expect(options.notifications == .inMemory(permission: .allowed))
+    }
+}
+
+/// Де `@AppStorage` зберігає налаштування (`LaunchOptions.defaultsSuiteName` / `userDefaults`).
+/// Звичайний запуск — `UserDefaults.standard`. Тестовий режим — окремий набір, тож екранні тести на iPhone
+/// користувачки (і натискання, і скидання `-UITestingResetEmptyStateToggle`) не чіпають її налаштувань.
+@MainActor
+struct LaunchOptionsDefaultsTests {
+    private let executable = "/private/var/containers/Bundle/Application/X/Switcher.app/Switcher"
+
+    @Test func normalLaunchUsesStandardDefaults() {
+        let options = LaunchOptions(arguments: [executable])
+
+        #expect(options.defaultsSuiteName == nil)
+        #expect(options.userDefaults === UserDefaults.standard)
+    }
+
+    // Захисний: аргумент скидання без `-UITesting` — звичайний запуск зі стандартними налаштуваннями.
+    @Test(arguments: ["-UITestingResetEmptyStateToggle", "UITesting", "-UITestingFoo"])
+    func withoutUITestingUsesStandardDefaults(argument: String) {
+        let options = LaunchOptions(arguments: [executable, argument])
+
+        #expect(options.defaultsSuiteName == nil)
+        #expect(options.userDefaults === UserDefaults.standard)
+    }
+
+    @Test(arguments: [["-UITesting"], ["-UITesting", "-UITestingResetEmptyStateToggle"], ["-UITesting", "-UITestingShowOnboarding"]])
+    func uiTestingUsesSeparateSuite(arguments: [String]) {
+        let options = LaunchOptions(arguments: [executable] + arguments)
+
+        #expect(options.defaultsSuiteName == LaunchOptions.uiTestingDefaultsSuiteName)
+        #expect(options.userDefaults !== UserDefaults.standard)
+    }
+
+    // Набір з ідентифікатором застосунку — це і є стандартні налаштування; такий не годиться.
+    @Test func uiTestingSuiteIsNotTheAppDomain() {
+        #expect(LaunchOptions.uiTestingDefaultsSuiteName != Bundle.main.bundleIdentifier)
+        #expect(UserDefaults(suiteName: LaunchOptions.uiTestingDefaultsSuiteName) != nil)
+    }
+
+    // Записане в тестовому наборі не видно в стандартних налаштуваннях, а стирання ключа там
+    // не стирає значення користувача.
+    @Test func uiTestingSuiteDoesNotTouchStandardDefaults() {
+        let key = "LaunchOptionsDefaultsTests.\(UUID().uuidString)"
+        let testing = LaunchOptions(arguments: [executable, "-UITesting"]).userDefaults
+        UserDefaults.standard.set(true, forKey: key)
+        defer {
+            UserDefaults.standard.removeObject(forKey: key)
+            testing.removeObject(forKey: key)
+        }
+
+        testing.set(false, forKey: key)
+        #expect(UserDefaults.standard.bool(forKey: key) == true)
+
+        testing.removeObject(forKey: key)
+        #expect(UserDefaults.standard.bool(forKey: key) == true)
+        #expect(testing.object(forKey: key) == nil)
     }
 }

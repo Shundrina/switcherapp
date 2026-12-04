@@ -12,6 +12,12 @@ final class AppServices {
     let inMemoryCenter: InMemoryNotificationCenter?
 
     init(launchOptions: LaunchOptions) {
+        // До показу екранів: стан картинки-перемикача — як на першому запуску. Скидання буває лише
+        // в тестовому режимі, тож стирається ключ в окремому тестовому наборі, а не в налаштуваннях користувача.
+        if launchOptions.resetsEmptyStateToggle {
+            launchOptions.userDefaults.removeObject(forKey: EmptyStateToggle.storageKey)
+        }
+
         do {
             // Звичайний запуск — сховище на диску; екранні тести (`-UITesting`) — лише в пам'яті,
             // тож файл сховища на диску не відкривається.

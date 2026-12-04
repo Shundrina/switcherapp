@@ -10,6 +10,8 @@ struct SwitcherApp: App {
     var body: some Scene {
         WindowGroup {
             RootView(onboarding: launchOptions.onboarding)
+                // У тестовому режимі `@AppStorage` пише в окремий набір, а не в налаштування користувача.
+                .defaultAppStorage(launchOptions.userDefaults)
                 .environment(appDelegate.services.reminders)
                 .overlay(alignment: .topLeading) {
                     if let center = appDelegate.services.inMemoryCenter {
