@@ -48,6 +48,9 @@ enum AccessibilityID {
     static let historyEvent = "historyEvent"
     /// Великий перемикач у картці екрана перемикача.
     static let switchScreenToggle = "switchScreenToggle"
+    /// Червона кнопка «Видалити перемикач» унизу екрана перемикача, після історії (мітка для VoiceOver —
+    /// «Видалити перемикач»). Показує те саме підтвердження, що й «Видалити» при свайпі в списку.
+    static let deleteSwitchButton = "deleteSwitchButton"
     // Розділ «Нагадування» на екрані перемикача
     static let addReminderButton = "addReminderButton"
     /// Рядок правила (кнопка, мітка — текст рядка, наприклад «Через 30 хв, коли увімкнено · 2 рази кожні 10 хв»).

@@ -15,4 +15,13 @@ nonisolated enum SwitchDeletion {
     static func delete(_ item: SwitchItem, from context: ModelContext) {
         context.delete(item)
     }
+
+    /// Те, що робить «Видалити» в підтвердженні — і в списку, і на екрані перемикача.
+    @MainActor
+    @discardableResult
+    static func delete(_ item: SwitchItem, from context: ModelContext, reminders: ReminderService?) -> Task<Void, Never> {
+        let switchID = item.uuid
+        delete(item, from: context)
+        return Task { await reminders?.didDelete(switchID: switchID) }
+    }
 }

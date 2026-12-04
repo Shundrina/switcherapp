@@ -5,6 +5,10 @@ struct SwitchHistoryView: View {
     @Bindable var item: SwitchItem
     @Environment(\.now) private var now
     @Environment(ReminderService.self) private var reminders: ReminderService?
+    @Environment(\.modelContext) private var modelContext
+    @Environment(\.dismiss) private var dismiss
+    @State private var isConfirmingDeletion = false
+    @State private var isDeletionConfirmed = false
     @State private var isEditingName = false
     /// У `item` потрапляє лише після завершення редагування, як і `noteDraft`.
     @State private var draft = ""
@@ -40,6 +44,8 @@ struct SwitchHistoryView: View {
                     history
                 }
                 .modifier(EndsEditingOnTap(isEnabled: isEditing, action: finishEditing))
+                deleteButton
+                    .padding(.top, 12)
             }
             .padding(.horizontal, 16)
             .padding(.bottom, 24)
@@ -68,7 +74,46 @@ struct SwitchHistoryView: View {
         .onChange(of: item.name) {
             Task { await reminders?.reschedule() }
         }
-        .onDisappear(perform: finishEditing)
+        .alert(SwitchDeletion.confirmationTitle(for: item.name), isPresented: $isConfirmingDeletion) {
+            Button(SwitchDeletion.confirmButtonTitle, role: .destructive) {
+                isDeletionConfirmed = true
+                dismiss()
+            }
+            Button(SwitchDeletion.cancelButtonTitle, role: .cancel) {}
+        } message: {
+            Text(SwitchDeletion.confirmationMessage)
+        }
+        .onDisappear {
+            finishEditing()
+            // Видаляємо, лише коли екран уже зник: поки він анімовано закривається, SwiftUI ще читає
+            // властивості `item`, а звертання до видаленої моделі SwiftData падає.
+            if isDeletionConfirmed, !item.isDeleted {
+                isDeletionConfirmed = false
+                withAnimation {
+                    _ = SwitchDeletion.delete(item, from: modelContext, reminders: reminders)
+                }
+            }
+        }
+    }
+
+    private var deleteButton: some View {
+        Button {
+            finishEditing()
+            isConfirmingDeletion = true
+        } label: {
+            Text("Видалити перемикач")
+                .font(.body.weight(.semibold))
+                .foregroundStyle(Theme.warning)
+                .multilineTextAlignment(.center)
+                .padding(.vertical, 14)
+                .padding(.horizontal, 16)
+                .frame(maxWidth: .infinity, minHeight: 52)
+                .background(Theme.surface, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Видалити перемикач")
+        .accessibilityIdentifier("deleteSwitchButton")
     }
 
     private var hero: some View {

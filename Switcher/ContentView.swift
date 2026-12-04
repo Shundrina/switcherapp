@@ -37,11 +37,9 @@ struct ContentView: View {
             }
             .alert(deletionTitle, isPresented: isConfirmingDeletion, presenting: itemPendingDeletion) { item in
                 Button(SwitchDeletion.confirmButtonTitle, role: .destructive) {
-                    let switchID = item.uuid
                     withAnimation {
-                        SwitchDeletion.delete(item, from: modelContext)
+                        _ = SwitchDeletion.delete(item, from: modelContext, reminders: reminders)
                     }
-                    Task { await reminders?.didDelete(switchID: switchID) }
                 }
                 Button(SwitchDeletion.cancelButtonTitle, role: .cancel) {}
             } message: { _ in

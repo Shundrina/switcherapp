@@ -232,6 +232,28 @@ final class ReminderUITests: XCTestCase {
         XCTAssertTrue(waitForEmptyProbe(in: app), "Після видалення перемикача лишилося: «\(probeValue(in: app))»")
     }
 
+    /// Видалили перемикач кнопкою «Видалити перемикач» на його екрані — його нагадування прибрано з плану,
+    /// так само як при видаленні свайпом у списку.
+    @MainActor
+    func testDeletingSwitchFromItsScreenClearsItsReminders() throws {
+        let app = launchOnSwitchScreen()
+        addDefaultReminder(in: app)
+        makeDefaultReminderAlwaysThreeDays(in: app)
+        XCTAssertTrue(waitForProbe("Не перемикали вже 3 дні", in: app), "Не заплановано: «\(probeValue(in: app))»")
+
+        let delete = app.buttons[AccessibilityID.deleteSwitchButton]
+        XCTAssertTrue(delete.waitForExistence(timeout: uiTimeout), "На екрані перемикача немає кнопки «Видалити перемикач»")
+        reveal(delete, in: app)
+        delete.tap()
+        let alert = app.alerts["Видалити «\(switchName)»?"]
+        XCTAssertTrue(alert.waitForExistence(timeout: uiTimeout), "Немає підтвердження видалення")
+        alert.buttons["Видалити"].tap()
+        XCTAssertTrue(waitUntilHittable(app.addSwitchButton), "Після видалення не повернулися до списку")
+        XCTAssertTrue(app.row(named: switchName).waitForNonExistence(timeout: uiTimeout), "Рядок перемикача лишився")
+
+        XCTAssertTrue(waitForEmptyProbe(in: app), "Після видалення перемикача лишилося: «\(probeValue(in: app))»")
+    }
+
     // MARK: - Дозвіл
 
     /// Дозвіл відмовлено → після збереження правила в розділі «Сповіщення вимкнено» і «Відкрити Параметри».
