@@ -430,7 +430,7 @@ private struct OptionRow<Value: Hashable>: View {
             }
         }
         .background(Theme.surface, in: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
-        .animation(.easeInOut(duration: 0.2), value: selection)
+        .animation(.snappy(duration: 0.12), value: selection)
         .sensoryFeedback(.selection, trigger: selection)
     }
 }
