@@ -6,9 +6,8 @@ struct ContentView: View {
     @Query(sort: \SwitchItem.createdAt) private var items: [SwitchItem]
     @State private var isAddingSwitch = false
     @State private var selectedItem: SwitchItem?
-    /// Перемикач, щодо якого показано підтвердження видалення.
     @State private var itemPendingDeletion: SwitchItem?
-    /// Заголовок підтвердження. Запам'ятовується під час свайпу: поки вікно зникає, перемикача вже може не бути.
+    /// Запам'ятовується під час свайпу: поки вікно зникає, перемикача вже може не бути.
     @State private var deletionTitle = ""
     @Environment(\.now) private var now
     @Environment(ReminderService.self) private var reminders: ReminderService?

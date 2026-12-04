@@ -1,6 +1,5 @@
 import UserNotifications
 
-/// Дозвіл на сповіщення так, як його бачить застосунок.
 nonisolated enum NotificationPermission: Equatable, Sendable {
     /// Ще не питали — системне вікно покажеться при збереженні правила.
     case notDetermined
@@ -16,17 +15,14 @@ nonisolated enum NotificationPermission: Equatable, Sendable {
         }
     }
 
-    /// Чи показувати «Сповіщення вимкнено» й «Відкрити Параметри».
     var showsDisabledNotice: Bool {
         self == .denied
     }
 }
 
-/// Дозвіл на сповіщення: у застосунку — `UNUserNotificationCenter`, у тестах — фейк.
 protocol NotificationAuthorizing: AnyObject {
-    /// Поточний дозвіл, без системного вікна.
+    /// Без системного вікна.
     func permission() async -> NotificationPermission
-    /// Показує системне вікно (якщо ще не питали) і повертає відповідь.
     func requestPermission() async -> NotificationPermission
 }
 
@@ -42,7 +38,7 @@ extension UNUserNotificationCenter: NotificationAuthorizing {
     }
 }
 
-/// Дозвіл у тестовому режимі (`-UITesting`): заданий аргументом запуску, системне вікно не показується.
+/// Тестовий режим: дозвіл заданий аргументом запуску, системне вікно не показується.
 final class FixedNotificationAuthorization: NotificationAuthorizing {
     private let status: NotificationPermission
 

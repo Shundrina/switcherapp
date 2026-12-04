@@ -5,14 +5,11 @@ struct SwitchHistoryView: View {
     @Bindable var item: SwitchItem
     @Environment(\.now) private var now
     @Environment(ReminderService.self) private var reminders: ReminderService?
-    /// Назва в картці показана як поле редагування.
     @State private var isEditingName = false
-    /// Текст поля назви; зберігається в `item` лише після завершення редагування.
+    /// У `item` потрапляє лише після завершення редагування, як і `noteDraft`.
     @State private var draft = ""
     @State private var isNameFocused = false
-    /// Примітка в картці показана як поле редагування; одночасно з назвою не редагується.
     @State private var isEditingNote = false
-    /// Текст поля примітки; зберігається в `item` лише після завершення редагування.
     @State private var noteDraft = ""
     @State private var isNoteFocused = false
 
@@ -119,7 +116,6 @@ struct SwitchHistoryView: View {
         .switchCard(isOn: item.isOn, tone: item.tone, cornerRadius: 28, origin: UnitPoint(x: 0.86, y: 0.24))
     }
 
-    /// Назва з олівцем: натискання відкриває поле редагування на тому самому місці.
     private var nameButton: some View {
         let pencil = Text(Image(systemName: "pencil"))
             .font(.title3.weight(.semibold))
@@ -140,8 +136,6 @@ struct SwitchHistoryView: View {
     private var nameField: some View {
         VStack(alignment: .leading, spacing: 4) {
             // Багаторядкове поле, щоб довга назва переносилася так само, як у режимі перегляду.
-            // Те саме обмеження, що й у формі додавання. «Готово» вставляє перенос рядка — тоді
-            // текст не змінюється й редагування завершується; переноси з вставки стають пробілами.
             SwitchTextView(
                 kind: .name,
                 text: $draft,
@@ -155,7 +149,6 @@ struct SwitchHistoryView: View {
                 onFinish: finishNameEditing
             )
             .onAppear { isNameFocused = true }
-            // Стара назва понад межу: лічильник виділено — «Готово» збереже лише перші 30 символів.
             Text(SwitchName.counterText(for: draft))
                 .font(.footnote.weight(.medium))
                 .monospacedDigit()
@@ -167,8 +160,7 @@ struct SwitchHistoryView: View {
         }
     }
 
-    /// Примітка повністю, з переносами, або блідий «Додати примітку»: натискання відкриває поле
-    /// редагування на тому самому місці. Зона натискання — увесь рядок картки, не нижча за 44 pt.
+    /// Зона натискання — увесь рядок картки, не нижча за 44 pt.
     private var noteButton: some View {
         let label = item.note.isEmpty ? "Додати примітку" : item.note
         return Button(action: startNoteEditing) {
@@ -194,7 +186,6 @@ struct SwitchHistoryView: View {
 
     private var noteField: some View {
         VStack(alignment: .leading, spacing: 4) {
-            // Return вставляє перенос рядка; редагування завершує «Готово» над клавіатурою.
             SwitchTextView(
                 kind: .note,
                 text: $noteDraft,
@@ -254,8 +245,8 @@ struct SwitchHistoryView: View {
         finishNoteEditing()
     }
 
-    /// Зберігає назву й повертає режим перегляду. Кілька шляхів завершення можуть спрацювати
-    /// одночасно (наприклад, «Готово» і втрата фокуса), тож зберігає лише перший виклик.
+    /// Кілька шляхів завершення можуть спрацювати одночасно (наприклад, «Готово» і втрата фокуса),
+    /// тож зберігає лише перший виклик.
     private func finishNameEditing() {
         guard isEditingName else { return }
         isEditingName = false
@@ -263,7 +254,7 @@ struct SwitchHistoryView: View {
         item.rename(to: draft)
     }
 
-    /// Зберігає примітку й повертає режим перегляду; як і в назви, зберігає лише перший виклик.
+    /// Як і в назви, зберігає лише перший виклик.
     private func finishNoteEditing() {
         guard isEditingNote else { return }
         isEditingNote = false
@@ -303,8 +294,7 @@ struct SwitchHistoryView: View {
     }
 }
 
-/// Дотик по вмісту завершує редагування назви чи примітки. Кнопки всередині спрацьовують як звичайно;
-/// поки ні назву, ні примітку не редагують, жест вимкнено.
+/// Кнопки всередині спрацьовують як звичайно; поки нічого не редагують, жест вимкнено.
 private struct EndsEditingOnTap: ViewModifier {
     let isEnabled: Bool
     let action: () -> Void
@@ -320,7 +310,6 @@ private struct EndsEditingOnTap: ViewModifier {
 /// поясу не змінюється, і SwiftUI не перемалював би рядок зі старим часом.
 private struct EventRow: View {
     let event: SwitchEvent
-    /// Час перемикання «08:15» у поточному поясі.
     let time: String
     let tone: SwitchTone
 
@@ -342,7 +331,6 @@ private struct EventRow: View {
         }
         .padding(.horizontal, 16)
         .frame(minHeight: 52)
-        // Для VoiceOver запис — один елемент: «Увімкнено, 14:05».
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("historyEvent")
     }

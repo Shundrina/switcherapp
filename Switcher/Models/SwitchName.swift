@@ -1,81 +1,66 @@
 import Foundation
 
-/// Що робить делегат поля «Назва» чи «Примітка» з правкою, яку пропонує UIKit, — до того, як вона
-/// потрапить у поле.
+/// Рішення делегата поля «Назва» чи «Примітка» про правку від UIKit — до того, як вона потрапить у поле.
 nonisolated enum SwitchNameEdit: Equatable, Sendable {
-    /// Делегат повертає `true`: UIKit сам застосовує правку.
     case accept
-    /// Делегат повертає `false`, сам ставить `text` і курсор на `cursor` (зсув UTF-16 від початку тексту).
+    /// Делегат сам ставить текст; `cursor` — зсув UTF-16.
     case replace(text: String, cursor: Int)
-    /// Делегат повертає `false`: текст не змінюється.
     case reject
-    /// «Готово» в полі редагування назви: текст не змінюється, редагування завершується.
+    /// «Готово» в полі назви: текст не змінюється, редагування завершується.
     case finish
 }
 
-/// Назва перемикача: межа довжини, лічильник під полем і текст для збереження.
 /// Довжина рахується в символах, які бачить людина (`Character`), а не в скалярах Unicode.
 nonisolated enum SwitchName {
     static let maxLength = 30
 
-    /// Текст для поля «Назва»: перші `maxLength` символів, пробіли по краях не чіпає.
     static func limited(_ text: String) -> String {
         text.count > maxLength ? String(text.prefix(maxLength)) : text
     }
 
-    /// Назва для `SwitchItem`: без пробілів і переносів по краях, не довша за `maxLength`.
     static func forSaving(_ text: String) -> String {
         forSaving(text, maxLength: maxLength)
     }
 
-    /// Текст без пробілів і переносів по краях, не довший за `maxLength` (назва й примітка).
     fileprivate static func forSaving(_ text: String, maxLength: Int) -> String {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         // Якщо межа припала на пробіл між словами, він не лишається в кінці.
         return String(trimmed.prefix(maxLength)).trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
-    /// «12 / 30» — скільки символів у полі, разом із пробілами по краях.
     static func counterText(for text: String) -> String {
         "\(text.count) / \(maxLength)"
     }
 
-    /// Чи довший текст за межу — так буває лише зі старою назвою, створеною до появи межі.
-    /// Лічильник тоді виділяється: «Готово» збереже лише перші `maxLength` символів.
+    /// Буває лише зі старою назвою, створеною до появи межі: «Готово» збереже лише перші `maxLength` символів.
     static func isOverLimit(_ text: String) -> Bool {
         text.count > maxLength
     }
 
-    /// «Символів: 12 з 30» — те саме число для VoiceOver; понад межу — з поясненням, що збережеться.
     static func counterAccessibilityLabel(for text: String) -> String {
         let label = "Символів: \(text.count) з \(maxLength)"
         return isOverLimit(text) ? "\(label). Після змін буде збережено лише перші \(maxLength)" : label
     }
 }
 
-/// Примітка до перемикача: межа довжини, лічильник під полем і текст для збереження.
-/// Як `SwitchName`, але примітка багаторядкова: переноси рядка всередині — її частина (кожен — один
-/// символ), а по краях обрізаються разом із пробілами. Порожня примітка — примітки немає.
+/// Переноси рядка всередині примітки — її частина (кожен — один символ), по краях обрізаються.
+/// Порожня примітка — примітки немає.
 nonisolated enum SwitchNote {
     static let maxLength = 200
 
-    /// Примітка для `SwitchItem`: без пробілів і переносів по краях, не довша за `maxLength`.
     static func forSaving(_ text: String) -> String {
         SwitchName.forSaving(text, maxLength: maxLength)
     }
 
-    /// «12 / 200» — скільки символів у полі, разом із пробілами й переносами.
     static func counterText(for text: String) -> String {
         "\(text.count) / \(maxLength)"
     }
 
-    /// «Символів: 12 з 200» — те саме число для VoiceOver.
     static func counterAccessibilityLabel(for text: String) -> String {
         "Символів: \(text.count) з \(maxLength)"
     }
 
-    /// Рішення делегата поля «Примітка» про правку — як `SwitchName.edit(_:range:replacement:allowsNewlineFinish:)`,
-    /// але з межею `maxLength`, а переноси рядка лишаються як є: Return вставляє перенос, «Готово» не буває.
+    /// Як у назві, але Return вставляє перенос рядка, а «Готово» не буває.
     static func edit(_ text: String, range: NSRange, replacement: String) -> SwitchNameEdit {
         SwitchName.edit(
             text, range: range, replacement: replacement,
@@ -83,8 +68,6 @@ nonisolated enum SwitchNote {
         )
     }
 
-    /// Правка в обхід делегата (складання IME, диктування) — як `SwitchName.edit(from:to:)`,
-    /// але з межею `maxLength`, а переноси рядка лишаються як є.
     static func edit(from old: String, to new: String) -> SwitchNameEdit {
         SwitchName.edit(from: old, to: new, maxLength: maxLength, keepsNewlines: true)
     }
@@ -93,15 +76,10 @@ nonisolated enum SwitchNote {
 // MARK: - Правка в полі «Назва» чи «Примітка» до того, як вона потрапить у поле
 
 nonisolated extension SwitchName {
-    /// Рішення делегата поля «Назва» про правку: замінити `range` (одиниці UTF-16) у `text` на `replacement`.
-    ///
-    /// Результат не довший за `max(maxLength, text.count)` символів: правка, що не збільшує текст,
-    /// приймається завжди (навіть у старій назві понад межу), а з вставки лишаються лише перші символи,
-    /// які влазять. Виняток — правка, схожа на виправлення чи підказку одного слова (`isWordEdit`):
-    /// вона застосовується вся або `.reject`, дозволено лише відкинути її кінцевий пробіл.
-    /// Діапазон, що ріже символ (емодзі) навпіл, розширюється до меж символу.
-    /// Переноси рядка у вставці стають пробілами — кожна послідовність одним; якщо `allowsNewlineFinish`,
-    /// заміна з самих переносів — це «Готово». Некоректний діапазон — `.reject`.
+    /// Результат не довший за `max(maxLength, text.count)`: правка, що не збільшує текст, приймається завжди
+    /// (навіть у старій назві понад межу), а з вставки лишається те, що влазить. Виправлення чи підказка
+    /// одного слова — уся або `.reject` (можна лише відкинути кінцевий пробіл). Переноси у вставці стають
+    /// пробілами; якщо `allowsNewlineFinish`, заміна з самих переносів — це «Готово».
     static func edit(_ text: String, range: NSRange, replacement: String, allowsNewlineFinish: Bool) -> SwitchNameEdit {
         edit(
             text, range: range, replacement: replacement,
@@ -109,9 +87,7 @@ nonisolated extension SwitchName {
         )
     }
 
-    /// Спільне для назви й примітки: межа `maxLength`; `keepsNewlines` — переноси рядка у вставці
-    /// лишаються як є (примітка), а не стають пробілами; `keepsWordsWhole: false` — без винятку
-    /// для одного слова: вставка завжди обрізається.
+    /// `keepsWordsWhole: false` — без винятку для одного слова: вставка завжди обрізається.
     fileprivate static func edit(
         _ text: String, range: NSRange, replacement: String,
         maxLength: Int, keepsNewlines: Bool, allowsNewlineFinish: Bool, keepsWordsWhole: Bool
@@ -188,16 +164,12 @@ nonisolated extension SwitchName {
         return .replace(text: prefix + inserted + suffix, cursor: target.location + (inserted as NSString).length)
     }
 
-    /// Правка, яка перетворила `old` на `new` в обхід делегата (складання IME, диктування), —
-    /// як рішення `edit(_:range:replacement:allowsNewlineFinish:)` для `old`: змінений шматок
-    /// шукається між спільним початком і спільним кінцем. Переноси стають пробілами, «Готово» немає.
-    /// Відповідь — лише `.accept` (лишити `new`) або `.replace`: якщо не влазить нічого,
-    /// повертається `old` з курсором там, де була правка.
+    /// Правка в обхід делегата (складання IME, диктування): змінений шматок — між спільним початком
+    /// і кінцем. Лише `.accept` або `.replace`: якщо не влазить нічого — `old` з курсором на місці правки.
     static func edit(from old: String, to new: String) -> SwitchNameEdit {
         edit(from: old, to: new, maxLength: maxLength, keepsNewlines: false)
     }
 
-    /// Спільне для назви й примітки: межа `maxLength`; `keepsNewlines` — переноси лишаються як є.
     fileprivate static func edit(from old: String, to new: String, maxLength: Int, keepsNewlines: Bool) -> SwitchNameEdit {
         let oldCharacters = Array(old)
         let newCharacters = Array(new)
@@ -222,10 +194,8 @@ nonisolated extension SwitchName {
         return result == .reject ? .replace(text: old, cursor: range.location) : result
     }
 
-    /// Чи схожа правка на виправлення чи підказку одного слова:
-    /// - замінюється непорожній шматок без пробільних символів, а заміна без кінцевого пробілу —
-    ///   одне слово без пробільних символів (автовиправлення, підказка-доповнення, слово поверх слова);
-    /// - або нічого не замінюється, а заміна — одне слово з кінцевим пробілом (підказка наступного слова).
+    /// Слово замість слова (автовиправлення, підказка-доповнення) або вставка одного слова з кінцевим
+    /// пробілом (підказка наступного слова).
     private static func isWordEdit(replacing replaced: String, with insertion: String) -> Bool {
         let word = insertion.last == " " ? insertion.dropLast() : Substring(insertion)
         guard !word.isEmpty, !word.contains(where: \.isWhitespace) else { return false }
@@ -233,7 +203,6 @@ nonisolated extension SwitchName {
         return !replaced.contains(where: \.isWhitespace)
     }
 
-    /// Кожна послідовність переносів рядка — один пробіл.
     private static func joiningNewlines(_ text: String) -> String {
         var joined = ""
         var previousIsNewline = false

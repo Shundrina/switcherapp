@@ -12,15 +12,13 @@ final class AppServices {
     let inMemoryCenter: InMemoryNotificationCenter?
 
     init(launchOptions: LaunchOptions) {
-        // До показу екранів: стан картинки-перемикача — як на першому запуску. Скидання буває лише
-        // в тестовому режимі, тож стирається ключ в окремому тестовому наборі, а не в налаштуваннях користувача.
+        // Скидання буває лише в тестовому режимі, тож стирається ключ в окремому тестовому наборі,
+        // а не в налаштуваннях користувача.
         if launchOptions.resetsEmptyStateToggle {
             launchOptions.userDefaults.removeObject(forKey: EmptyStateToggle.storageKey)
         }
 
         do {
-            // Звичайний запуск — сховище на диску; екранні тести (`-UITesting`) — лише в пам'яті,
-            // тож файл сховища на диску не відкривається.
             let configuration = ModelConfiguration(isStoredInMemoryOnly: launchOptions.isStoredInMemoryOnly)
             container = try ModelContainer(for: SwitchItem.self, configurations: configuration)
         } catch {
@@ -42,7 +40,6 @@ final class AppServices {
     }
 }
 
-/// Делегат застосунку: при запуску підключає нагадування й приймає відповіді на сповіщення.
 final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
     let services: AppServices
 
@@ -51,7 +48,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         super.init()
     }
 
-    /// Для `@UIApplicationDelegateAdaptor`: сервіси за аргументами запуску.
+    /// Для `@UIApplicationDelegateAdaptor`.
     override convenience init() {
         self.init(services: AppServices(launchOptions: .current))
     }
@@ -73,7 +70,6 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
     // з обробником завершення, а Swift кличе цей обробник там, де закінчився async-метод. UIKit
     // вимагає головного потоку: виклик з фонового потоку зупиняє застосунок (так падала «Перемкнути»).
 
-    /// Застосунок відкритий — сповіщення все одно показується банером.
     func userNotificationCenter(
         _ center: UNUserNotificationCenter,
         willPresent notification: UNNotification
@@ -81,8 +77,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         ReminderNotifications.presentationOptions
     }
 
-    /// Відповідь на сповіщення: дія виконується на головному акторі, де живе контекст сховища, і UIKit
-    /// дізнається про завершення вже після того, як перемикання збережено.
+    /// UIKit дізнається про завершення вже після того, як перемикання збережено.
     func userNotificationCenter(
         _ center: UNUserNotificationCenter,
         didReceive response: UNNotificationResponse

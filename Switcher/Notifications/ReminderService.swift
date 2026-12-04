@@ -4,13 +4,9 @@ import Observation
 import SwiftData
 import UserNotifications
 
-/// Підключення нагадувань до застосунку: спільний `ModelContainer`, центр сповіщень і дозвіл.
-/// Переплановує після перемикань і змін правил, при поверненні в застосунок і після зміни поясу,
-/// системного часу чи дня; виконує «Перемкнути» зі сповіщення.
 @MainActor
 @Observable
 final class ReminderService {
-    /// Дозвіл на сповіщення; оновлюється при запуску, поверненні в застосунок і після запиту.
     private(set) var permission = NotificationPermission.notDetermined
 
     @ObservationIgnored private let context: ModelContext
@@ -22,9 +18,6 @@ final class ReminderService {
     @ObservationIgnored private var timeChanges: AnyCancellable?
     @ObservationIgnored private var hasRepairedIdentities = false
 
-    /// - Parameters:
-    ///   - systemEvents: звідки приходять системні події часу (`CurrentDateRefresh.notificationNames`).
-    ///   - now, calendar: годинник і календар для планування; тести їх підміняють.
     init(
         container: ModelContainer,
         center: any ReminderNotificationCenter,
@@ -44,8 +37,6 @@ final class ReminderService {
         }
     }
 
-    /// При запуску: категорія з кнопкою «Перемкнути», лагодження дублікатів UUID, дозвіл (без питання)
-    /// і план.
     func start() async {
         repairIdentitiesIfNeeded()
         await center.setNotificationCategories([ReminderNotifications.category])
@@ -53,13 +44,13 @@ final class ReminderService {
         await reschedule()
     }
 
-    /// При поверненні в застосунок: дозвіл могли змінити в Параметрах, а час — піти вперед.
+    /// Дозвіл могли змінити в Параметрах, а час — піти вперед.
     func refresh() async {
         permission = await authorization.permission()
         await reschedule()
     }
 
-    /// Після перемикання в застосунку: показані сповіщення цього перемикача вже неактуальні.
+    /// Показані сповіщення цього перемикача вже неактуальні.
     func didToggle(_ item: SwitchItem) async {
         repairIdentitiesIfNeeded()
         let switchID = item.uuid
@@ -67,8 +58,6 @@ final class ReminderService {
         await reschedule()
     }
 
-    /// Відповідь на сповіщення: «Перемкнути» перемикає (див. `ReminderToggle`); натискання на саме
-    /// сповіщення чи його закриття нічого не змінюють.
     func handleNotificationResponse(actionIdentifier: String, userInfo: [AnyHashable: Any]) async {
         guard actionIdentifier == ReminderNotifications.toggleActionID,
               let payload = ReminderPayload(userInfo: userInfo)
@@ -80,20 +69,17 @@ final class ReminderService {
         await reschedule()
     }
 
-    /// Після видалення перемикача: прибирає вже показані його сповіщення й перепланує.
     func didDelete(switchID: UUID) async {
         await scheduler.removeDelivered(forSwitch: switchID)
         await reschedule()
     }
 
-    /// При збереженні правила: системне вікно — лише якщо ще не питали.
     func requestPermissionIfNeeded() async {
         permission = await authorization.permission()
         guard permission == .notDetermined else { return }
         permission = await authorization.requestPermission()
     }
 
-    /// Переплановує всі нагадування — після змін правил і видалення перемикача.
     func reschedule() async {
         repairIdentitiesIfNeeded()
         // Не вдалося прочитати сховище — старий план лишається: порожній список прибрав би всі нагадування.
@@ -108,8 +94,8 @@ final class ReminderService {
         await reschedule()
     }
 
-    /// Після легкої міграції всі старі перемикачі мають однаковий UUID: найстаріший (за `createdAt`)
-    /// його зберігає, решта отримують нові — до першого планування й до першої дії зі сповіщення.
+    /// Після легкої міграції всі старі перемикачі мають однаковий UUID: найстаріший його зберігає, решта
+    /// отримують нові — до першого планування й до першої дії зі сповіщення.
     private func repairIdentitiesIfNeeded() {
         guard !hasRepairedIdentities else { return }
         // Не вдалося прочитати — спробуємо знову при наступному виклику.

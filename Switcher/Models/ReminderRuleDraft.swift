@@ -1,13 +1,10 @@
 import Foundation
 
-/// Значення правила, які редагує вікно правила; у `ReminderRule` потрапляють лише після «Зберегти».
-/// Значення обох типів живуть у чернетці одночасно: перемикання типу туди й назад нічого не губить.
+/// Значення обох типів правила живуть у чернетці одночасно: перемикання типу туди й назад нічого не губить.
 nonisolated struct ReminderRuleDraft: Equatable {
-    /// Скільки хвилин, годин чи днів можна ввести (поле — до трьох цифр).
+    /// Поле — до трьох цифр.
     static let amountRange = 1...999
 
-    /// Зміна типу скидає повтор на типовий для нового типу: «у певний час» — вимкнено,
-    /// «через певний час» — `ReminderUnit.repeatsByDefault`.
     var kind: ReminderKind = .afterDuration {
         didSet {
             if kind != oldValue { repeats = kind == .atTime ? false : unit.repeatsByDefault }
@@ -15,27 +12,22 @@ nonisolated struct ReminderRuleDraft: Equatable {
     }
     var condition: ReminderCondition = .on
     var amount = 30
-    /// Зміна одиниці скидає повтор на типовий для неї (`ReminderUnit.repeatsByDefault`).
     var unit: ReminderUnit = .minutes {
         didSet {
             if unit != oldValue { repeats = unit.repeatsByDefault }
         }
     }
     var repeats = true
-    /// Для «у певний час»: час на годиннику й дні.
     var hour = 9
     var minute = 0
     var weekdays: ReminderWeekdays = .all
-    /// Повтори (коли «Повторювати» увімкнено): за замовчуванням `ReminderRepeatSettings.standard`.
     var repeatCount = ReminderRepeatSettings.standard.count
     var repeatsUntilToggled = ReminderRepeatSettings.standard.untilToggled
     var repeatIntervalAmount = ReminderRepeatSettings.standard.intervalAmount
     var repeatIntervalUnit = ReminderRepeatSettings.standard.intervalUnit
 
-    /// Нове правило: «Через певний час», «Коли увімкнено», через 30 хв, з повтором.
     init() {}
 
-    /// Значення наявного правила; його повтор лишається, поки тип чи одиницю не змінили.
     init(rule: ReminderRule) {
         kind = rule.kind
         condition = rule.condition
@@ -51,12 +43,10 @@ nonisolated struct ReminderRuleDraft: Equatable {
         repeatIntervalUnit = rule.repeatIntervalUnit
     }
 
-    /// Час правила коректний, а з повтором — ще й повтори (`ReminderRepeatSettings.isValid`).
     var canSave: Bool {
         isTimingValid && (!repeats || repeatSettings.isValid)
     }
 
-    /// Коли нагадувати: «через певний час» — число 1…999; «у певний час» — хоч один день.
     var isTimingValid: Bool {
         switch kind {
         case .afterDuration: Self.amountRange.contains(amount)
@@ -64,14 +54,12 @@ nonisolated struct ReminderRuleDraft: Equatable {
         }
     }
 
-    /// Повтори чернетки.
     var repeatSettings: ReminderRepeatSettings {
         ReminderRepeatSettings(count: repeatCount, untilToggled: repeatsUntilToggled,
                                intervalAmount: repeatIntervalAmount, intervalUnit: repeatIntervalUnit)
     }
 
-    /// Текст першого нагадування для прикладу сповіщення — той самий, що згенерує планувальник:
-    /// «Увімкнено вже 30 хв» чи, для «у певний час», «Досі увімкнено» за станом перемикача `isOn`.
+    /// Той самий текст, що згенерує планувальник.
     func previewBody(isOn: Bool) -> String {
         switch kind {
         case .afterDuration: ReminderFormatting.previewBody(condition: condition, amount: amount, unit: unit)
@@ -79,23 +67,20 @@ nonisolated struct ReminderRuleDraft: Equatable {
         }
     }
 
-    /// Час чернетки як `Date` для коліщатка: ця година й хвилина на годиннику в поясі `calendar`.
     /// День — 1 січня 2001 року: у жодному поясі тоді не переводили годинника, тож будь-який час існує.
     func time(in calendar: Calendar) -> Date {
         let components = DateComponents(year: 2001, month: 1, day: 1, hour: hour, minute: minute)
         return calendar.date(from: components) ?? .now
     }
 
-    /// Записує годину й хвилину `date` на годиннику в поясі `calendar`.
     mutating func setTime(_ date: Date, in calendar: Calendar) {
         let components = calendar.dateComponents([.hour, .minute], from: date)
         hour = components.hour ?? hour
         minute = components.minute ?? minute
     }
 
-    /// Нове правило, створене й змінене в мить `date`. Число й одиниця зберігаються і в правилі
-    /// «у певний час» — щоб при зміні типу на «Через певний час» повернулися ті самі. Некоректні числа
-    /// (див. `written`) — значення за замовчуванням.
+    /// Число й одиниця зберігаються і в правилі «у певний час» — щоб при зміні типу на «Через певний час»
+    /// повернулися ті самі.
     func makeRule(at date: Date) -> ReminderRule {
         let fallback = ReminderRuleDraft()
         let rule = ReminderRule(condition: condition, amount: fallback.amount, unit: fallback.unit, repeats: repeats,
@@ -104,8 +89,7 @@ nonisolated struct ReminderRuleDraft: Equatable {
         return rule
     }
 
-    /// Записує значення в `rule`. `editedAt` оновлюється лише якщо щось змінилося: «Зберегти» без змін
-    /// не повторює запізнілого нагадування.
+    /// `editedAt` оновлюється лише якщо щось змінилося: «Зберегти» без змін не повторює запізнілого нагадування.
     func apply(to rule: ReminderRule, at date: Date) {
         let written = written(keepingInvalidFrom: rule)
         guard ReminderRuleDraft(rule: rule) != written else { return }
@@ -113,9 +97,8 @@ nonisolated struct ReminderRuleDraft: Equatable {
         rule.editedAt = date
     }
 
-    /// Те, що потрапить у правило: некоректне число, яке зберегти не заважає, не пишеться — лишається
-    /// значення `rule`. Це число «Через» у правилі «у певний час» (поля на екрані немає; лишається й
-    /// одиниця), кількість повторів для «поки не перемкну» чи без повтору й інтервал без повтору.
+    /// Некоректне число, яке зберегти не заважає (поле приховане чи не діє), не пишеться — лишається
+    /// значення `rule`.
     private func written(keepingInvalidFrom rule: ReminderRule) -> ReminderRuleDraft {
         var written = self
         if kind == .atTime, !Self.amountRange.contains(amount) {

@@ -34,8 +34,6 @@ struct AddSwitchView: View {
                     .padding(.horizontal, 4)
                 field("Назва") {
                     let shape = RoundedRectangle(cornerRadius: 18, style: .continuous)
-                    // У повне поле нові символи не вводяться, а з вставки лишаються перші символи,
-                    // які влазять, — це вирішує делегат поля ще до того, як текст з'явиться.
                     SwitchNameTextField(
                         text: $name,
                         isFocused: $isNameFocused,
@@ -57,8 +55,6 @@ struct AddSwitchView: View {
                 }
                 field("Примітка") {
                     let shape = RoundedRectangle(cornerRadius: 18, style: .continuous)
-                    // Необов'язкова, багаторядкова: Return вставляє перенос рядка, а «Готово» над
-                    // клавіатурою лише ховає клавіатуру. Обмеження — як у назви, межа 200 символів.
                     // Поле займає всю рамку (відступи — всередині нього), тож дотик будь-де в ній дає фокус.
                     SwitchTextView(
                         kind: .note,
@@ -103,8 +99,7 @@ struct AddSwitchView: View {
         .presentationBackground(Theme.background)
         .presentationDragIndicator(.visible)
         .task {
-            // Картка-зразок сама вмикається й вимикається, щоб показати обидва стани
-            // (крім Reduce Motion; у тестовому режимі запуску стоїть увімкненою — див. `LaunchOptions.AddPreview`).
+            // Картка-зразок сама вмикається й вимикається, щоб показати обидва стани.
             guard LaunchOptions.current.addPreview.togglesItself(reduceMotion: reduceMotion) else { return }
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(1.6))

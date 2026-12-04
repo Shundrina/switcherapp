@@ -1,11 +1,9 @@
 import Foundation
 import SwiftData
 
-/// Дія «Перемкнути» в сповіщенні.
 enum ReminderToggle {
-    /// Ставить перемикачу з `userInfo` стан, протилежний тому, що був при плануванні, — а не інвертує
-    /// поточний: якщо стан уже змінили в застосунку, нічого не відбувається. Чуже `userInfo` і видалений
-    /// перемикач ігноруються. Зміну одразу зберігає: застосунок у фоні можуть закрити будь-якої миті.
+    /// Ставить стан, протилежний тому, що був при плануванні, а не інвертує поточний: якщо стан уже змінили
+    /// в застосунку, нічого не відбувається. Зберігає одразу: застосунок у фоні можуть закрити будь-якої миті.
     static func perform(userInfo: [AnyHashable: Any], in context: ModelContext, at date: Date = .now) throws {
         guard let payload = ReminderPayload(userInfo: userInfo) else { return }
         let switchID = payload.switchID

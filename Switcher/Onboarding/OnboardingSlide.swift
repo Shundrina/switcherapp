@@ -1,6 +1,6 @@
 import Foundation
 
-/// Сторінки онбордингу в порядку показу.
+/// Порядок case — порядок показу.
 nonisolated enum OnboardingSlide: CaseIterable {
     case toggle, history, deletion
 
@@ -20,7 +20,6 @@ nonisolated enum OnboardingSlide: CaseIterable {
         }
     }
 
-    /// Остання сторінка: на ній замість «Далі» кнопка «Почати».
     var isLast: Bool {
         self == Self.allCases.last
     }

@@ -1,10 +1,8 @@
 import Foundation
 import UserNotifications
 
-/// Планує сповіщення-нагадування в центрі сповіщень за планом `ReminderPlanner`.
 final class ReminderScheduler {
     private let center: any ReminderNotificationCenter
-    /// Чи йде зараз перепланування; наступні виклики чекають у черзі `waiting`.
     private var isRescheduling = false
     private var waiting: [CheckedContinuation<Void, Never>] = []
 
@@ -12,11 +10,9 @@ final class ReminderScheduler {
         self.center = center
     }
 
-    /// Прибирає наші заплановані запити й додає план для `items` — після кожної зміни стану чи правил
-    /// і при відкритті застосунку. Одночасні виклики виконуються по черзі, і кожен бере стан перемикачів
-    /// на момент, коли настала його черга, тож останнім у центрі лишається план найновішого стану.
-    /// Якщо якийсь запит не вдалося додати, решта плану все одно додається, а перша помилка кидається
-    /// в кінці.
+    /// Одночасні виклики виконуються по черзі, і кожен бере стан перемикачів на момент, коли настала його
+    /// черга, тож останнім у центрі лишається план найновішого стану. Запит, який не вдалося додати,
+    /// не зупиняє решту плану; перша помилка кидається в кінці.
     func reschedule(_ items: [SwitchItem], now: Date = .now, calendar: Calendar = .current) async throws {
         await waitForTurn()
         defer { passTurn() }
@@ -59,7 +55,6 @@ final class ReminderScheduler {
         if let firstError { throw firstError }
     }
 
-    /// Чекає, доки завершаться перепланування, викликані раніше.
     private func waitForTurn() async {
         guard isRescheduling else {
             isRescheduling = true
@@ -68,7 +63,6 @@ final class ReminderScheduler {
         await withCheckedContinuation { waiting.append($0) }
     }
 
-    /// Передає чергу наступному виклику (у порядку викликів) або звільняє її.
     private func passTurn() {
         if waiting.isEmpty {
             isRescheduling = false
@@ -77,7 +71,6 @@ final class ReminderScheduler {
         }
     }
 
-    /// Прибирає вже показані сповіщення перемикача — після того, як його перемкнули.
     func removeDelivered(forSwitch switchID: UUID) async {
         let identifiers = await center.deliveredNotificationRequests()
             .filter { ReminderPayload(userInfo: $0.content.userInfo)?.switchID == switchID }
@@ -86,8 +79,6 @@ final class ReminderScheduler {
         await center.removeDeliveredNotifications(withIdentifiers: identifiers)
     }
 
-    /// Чи запит у центрі — той самий повторюваний календарний запит, який дав би план: компоненти,
-    /// `repeats`, заголовок, текст, категорія й payload.
     private static func isUnchangedRepeating(_ request: UNNotificationRequest, planned: PlannedReminder) -> Bool {
         guard let clock = planned.repeatingClock,
               let trigger = request.trigger as? UNCalendarNotificationTrigger
@@ -101,8 +92,6 @@ final class ReminderScheduler {
             && ReminderPayload(userInfo: content.userInfo) == planned.payload
     }
 
-    /// Перше нагадування «у певний час» — повторюваний календарний тригер (за годинником телефона),
-    /// решта — разовий інтервальний від `now`.
     private static func request(for reminder: PlannedReminder, trigger: UNNotificationTrigger) -> UNNotificationRequest {
         let content = UNMutableNotificationContent()
         content.title = reminder.title

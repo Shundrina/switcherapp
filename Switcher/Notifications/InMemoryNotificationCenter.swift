@@ -13,13 +13,11 @@ final class InMemoryNotificationCenter: ReminderNotificationCenter {
 
     private var entries: [Entry] = []
 
-    /// Тексти запланованих сповіщень у порядку спрацювання, через "\n"; порожньо, якщо нічого.
     var pendingBodies: String {
         entries.sorted { $0.fireDate < $1.fireDate }.map(\.request.content.body).joined(separator: "\n")
     }
 
-    /// Як і справжній центр, запит із тим самим id замінює попередній. Дата спрацювання — найближча
-    /// за тригером (інтервальним чи календарним).
+    /// Як і справжній центр, запит із тим самим id замінює попередній.
     func add(_ request: UNNotificationRequest) {
         let fireDate = Self.nextTriggerDate(of: request.trigger) ?? .now
         entries.removeAll { $0.request.identifier == request.identifier }

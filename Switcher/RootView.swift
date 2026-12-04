@@ -1,12 +1,9 @@
 import SwiftUI
 
-/// Показує онбординг на першому запуску, далі — список перемикачів.
-/// У тестовому режимі (`onboarding` не `.stored`) збережений прапорець не враховується й не записується.
 struct RootView: View {
     var onboarding: LaunchOptions.Onboarding = .stored
 
     @AppStorage("hasSeenOnboarding") private var hasSeenOnboarding = false
-    /// Онбординг завершено в цьому запуску (не зберігається між запусками).
     @State private var hasFinishedOnboarding = false
 
     var body: some View {

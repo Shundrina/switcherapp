@@ -1,9 +1,7 @@
 import SwiftUI
 import UIKit
 
-/// Поле числа у вікні правила: числова клавіатура, лише цифри, не більше `maxDigits`. Фокус сам не отримує;
-/// клавіатуру ховає «Готово» на панелі над нею (на числовій клавіатурі немає Return).
-/// За замовчуванням — поле «Через»; поля повторів задають свої ідентифікатори й підпис.
+/// Фокус сам не отримує; клавіатуру ховає «Готово» на панелі над нею — на числовій клавіатурі немає Return.
 struct ReminderAmountField: UIViewRepresentable {
     @Binding var text: String
     @Binding var isFocused: Bool
@@ -52,7 +50,6 @@ struct ReminderAmountField: UIViewRepresentable {
             self.parent = parent
         }
 
-        /// Пропускає лише цифри; вставку обрізає до перших `maxDigits` цифр.
         func textField(_ textField: UITextField, shouldChangeCharactersIn range: NSRange, replacementString string: String) -> Bool {
             let current = (textField.text ?? "") as NSString
             let updated = current.replacingCharacters(in: range, with: string)

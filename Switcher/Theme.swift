@@ -1,7 +1,6 @@
 import SwiftUI
 import UIKit
 
-/// Палітра основних екранів («Лампа»): нейтральне тло, а колір з'являється лише на ввімкненому перемикачі.
 enum Theme {
     static let background = Color(light: 0xF1F2F4, dark: 0x0F1114)
     static let surface = Color(light: 0xFFFFFF, dark: 0x1B1E24)
@@ -36,7 +35,6 @@ nonisolated extension Color {
         )
     }
 
-    /// Колір, що сам перемикається між світлою і темною темою.
     init(light: UInt32, dark: UInt32) {
         self.init(uiColor: UIColor { traits in
             let hex = traits.userInterfaceStyle == .dark ? dark : light
@@ -51,7 +49,6 @@ nonisolated extension Color {
 }
 
 extension View {
-    /// Дрібний заголовок великими літерами: дата, назва поля, день в історії.
     func capsStyle() -> some View {
         font(.footnote.weight(.semibold))
             .textCase(.uppercase)

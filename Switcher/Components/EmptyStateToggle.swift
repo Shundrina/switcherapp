@@ -1,10 +1,7 @@
 import SwiftUI
 
-/// Картинка-перемикач у порожньому стані списку: великий тумблер-приклад, який лише перемикається.
 /// Стан — у UserDefaults, а не в сховищі: перемикача не створює й нічого не пише в історію.
 struct EmptyStateToggle: View {
-    /// Ключ стану в UserDefaults (`.defaultAppStorage`: у тестовому режимі — окремий набір, який екранні
-    /// тести стирають аргументом `-UITestingResetEmptyStateToggle`).
     static let storageKey = "emptyStateToggleIsOn"
 
     @AppStorage(storageKey) private var isOn = true
@@ -17,8 +14,6 @@ struct EmptyStateToggle: View {
     }
 }
 
-/// Увімкнений — жовта доріжка з темним повзунком, як картка ввімкненого перемикача;
-/// вимкнений — сіра доріжка з білим повзунком, як тумблер вимкненого перемикача в списку.
 private struct EmptyStateToggleStyle: ToggleStyle {
     func makeBody(configuration: Configuration) -> some View {
         let isOn = configuration.isOn
@@ -40,7 +35,6 @@ private struct EmptyStateToggleStyle: ToggleStyle {
         }
         .buttonStyle(.plain)
         .sensoryFeedback(.selection, trigger: isOn)
-        // Для VoiceOver це звичайний перемикач із назвою.
         .accessibilityRepresentation {
             Toggle(isOn: configuration.$isOn) { configuration.label }
         }

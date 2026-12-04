@@ -8,12 +8,9 @@ import UIKit
 // SwiftUI → поле через `wantsFocus`, поле → SwiftUI через делегат на початку й наприкінці редагування.
 //
 // Складання тексту (IME, диктування): поки в полі є позначений текст (`markedTextRange`), правки
-// приймаються як є, а прив'язка не оновлюється; щойно складання завершилося, межу застосовує
-// `SwitchName.edit(from:to:)` чи `SwitchNote.edit(from:to:)` до різниці між останнім прийнятим
-// текстом і тим, що в полі.
+// приймаються як є, а прив'язка не оновлюється; після складання межу застосовує `edit(from:to:)`.
 
-/// Однорядкове поле «Назва» на екрані додавання. «Готово» на клавіатурі лише ховає клавіатуру
-/// (перемикач створює кнопка «Додати»); переноси рядка з вставки стають пробілами.
+/// «Готово» на клавіатурі лише ховає клавіатуру: перемикач створює кнопка «Додати».
 struct SwitchNameTextField: UIViewRepresentable {
     @Binding var text: String
     @Binding var isFocused: Bool
@@ -103,11 +100,8 @@ struct SwitchNameTextField: UIViewRepresentable {
     }
 }
 
-/// Багаторядкове поле, що росте по висоті з текстом.
-/// - `.name` — редагування назви на екрані перемикача, як назва в режимі перегляду:
-///   «Готово» на клавіатурі (перенос рядка) викликає `onFinish`.
-/// - `.note` — примітка: Return вставляє перенос рядка, а редагування завершує «Готово» на панелі
-///   над клавіатурою — воно лише знімає фокус з поля (`isFocused` стає `false`).
+/// Росте по висоті з текстом. `.name` — назва на екрані перемикача: «Готово» на клавіатурі викликає
+/// `onFinish`. `.note` — Return вставляє перенос, а «Готово» на панелі над клавіатурою лише знімає фокус.
 struct SwitchTextView: UIViewRepresentable {
     enum Kind {
         case name
@@ -120,13 +114,12 @@ struct SwitchTextView: UIViewRepresentable {
     let placeholder: String
     let textStyle: UIFont.TextStyle
     let fontWeight: UIFont.Weight
-    /// Колір тексту й курсора.
     let textColor: Color
     let placeholderColor: Color
     let accessibilityIdentifier: String
-    /// Відступи тексту всередині поля: дотик у них теж ставить курсор, тож поле може займати всю рамку.
+    /// Дотик у відступи теж ставить курсор, тож поле може займати всю рамку.
     var insets: UIEdgeInsets = .zero
-    /// Найменша висота поля разом з `insets`.
+    /// Разом з `insets`.
     var minHeight: CGFloat = 0
     var onFinish: () -> Void = {}
 
@@ -184,7 +177,6 @@ struct SwitchTextView: UIViewRepresentable {
 
     final class Coordinator: NSObject, UITextViewDelegate {
         var parent: SwitchTextView
-        /// Кольори, уже присвоєні полю.
         var appliedTextColor: Color?
         var appliedPlaceholderColor: Color?
 
@@ -266,7 +258,6 @@ final class NameTextField: UITextField {
     }
 }
 
-/// `UITextView` з підказкою в порожньому полі й фокусом, як у `NameTextField`.
 final class PlaceholderTextView: UITextView {
     private let placeholderLabel = UILabel()
 
@@ -315,7 +306,7 @@ final class PlaceholderTextView: UITextView {
         fatalError("init(coder:) has not been implemented")
     }
 
-    /// Висота для ширини `width`: увесь текст, а в порожньому полі — підказка.
+    /// У порожньому полі — висота підказки.
     func fittingHeight(width: CGFloat) -> CGFloat {
         let textHeight = sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude)).height
         guard !placeholderLabel.isHidden else { return textHeight }
@@ -344,7 +335,6 @@ final class PlaceholderTextView: UITextView {
         max(0, width - textContainerInset.left - textContainerInset.right - 2 * textContainer.lineFragmentPadding)
     }
 
-    /// Довге слово переноситься з дефісом, як у SwiftUI-полі, що було тут раніше.
     private func applyHyphenation() {
         let style = NSMutableParagraphStyle()
         style.hyphenationFactor = 1
@@ -373,7 +363,6 @@ final class PlaceholderTextView: UITextView {
     }
 }
 
-/// Панель над клавіатурою з кнопкою «Готово», яка знімає фокус з поля.
 final class KeyboardDoneBar: UIToolbar {
     init(for field: UIView, accessibilityIdentifier: String) {
         // Без початкової ширини панель розкладається з попередженнями про обмеження; далі ширину задає клавіатура.
@@ -407,7 +396,7 @@ final class KeyboardDoneBar: UIToolbar {
 }
 
 private extension UITextInput {
-    /// Ставить курсор на `offset` (зсув UTF-16 від початку тексту).
+    /// `offset` — зсув UTF-16.
     func placeCursor(at offset: Int) {
         guard let position = position(from: beginningOfDocument, offset: offset) else { return }
         selectedTextRange = textRange(from: position, to: position)
@@ -415,8 +404,6 @@ private extension UITextInput {
 }
 
 private extension UIFont {
-    /// Системний шрифт стилю `style` з вагою `weight`, що масштабується з Dynamic Type —
-    /// як `Font.body.weight(.medium)` чи `Font.title.bold()` у SwiftUI.
     static func scaledSystemFont(_ style: TextStyle, weight: Weight) -> UIFont {
         let base = UIFont.preferredFont(forTextStyle: style, compatibleWith: UITraitCollection(preferredContentSizeCategory: .large))
         return UIFontMetrics(forTextStyle: style).scaledFont(for: .systemFont(ofSize: base.pointSize, weight: weight))

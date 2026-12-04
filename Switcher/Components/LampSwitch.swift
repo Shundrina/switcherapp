@@ -4,7 +4,7 @@ import SwiftUI
 struct LampSwitch: View {
     let isOn: Bool
     var large = false
-    /// Доріжка ввімкненого тумблера. За замовчуванням — темна, для кольорової картки перемикача.
+    /// За замовчуванням — темна, для кольорової картки перемикача.
     var onTrack = Theme.onTone
     var knob = Color.white
 
@@ -26,7 +26,6 @@ struct LampSwitch: View {
     }
 }
 
-/// Стиль для `Toggle`, що малює його як `LampSwitch`.
 struct LampToggleStyle: ToggleStyle {
     var large = false
     var onTrack = Theme.onTone
@@ -42,7 +41,6 @@ struct LampToggleStyle: ToggleStyle {
         }
         .buttonStyle(.plain)
         .sensoryFeedback(.selection, trigger: configuration.isOn)
-        // Для VoiceOver це звичайний перемикач із назвою.
         .accessibilityRepresentation {
             Toggle(isOn: configuration.$isOn) { configuration.label }
         }

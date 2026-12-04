@@ -1,6 +1,5 @@
 import SwiftUI
 
-/// Ряд кольорових кружечків для вибору кольору перемикача.
 struct TonePicker: View {
     @Binding var selection: SwitchTone
 
@@ -32,8 +31,6 @@ struct TonePicker: View {
     }
 }
 
-/// Сітка значків 4×2: сім основних і восьма комірка, яка відкриває «Усі значки». Значок не з основних
-/// після вибору показується у восьмій комірці замість «…».
 struct IconPicker: View {
     @Binding var selection: SwitchIcon
     let tone: SwitchTone
@@ -66,7 +63,6 @@ struct IconPicker: View {
         }
     }
 
-    /// Восьма комірка: «…» або вибраний значок не з основних. Натискання відкриває «Усі значки».
     private var moreCell: some View {
         let shown = SwitchIcon.moreCellIcon(for: selection)
         return Button {
@@ -91,7 +87,6 @@ struct IconPicker: View {
     }
 }
 
-/// Екран «Усі значки»: увесь набір за розділами. Натискання вибирає значок і закриває екран.
 struct AllIconsView: View {
     @Binding var selection: SwitchIcon
     let tone: SwitchTone
@@ -153,8 +148,7 @@ struct AllIconsView: View {
     }
 }
 
-/// Комірка сітки значків: вибрана — з тлом кольору перемикача й рамкою.
-/// Емодзі кольором не перефарбовуються.
+/// Вибір видно з тла й рамки: емодзі кольором не перефарбовуються.
 private struct IconCell<Content: View>: View {
     let isSelected: Bool
     let tone: SwitchTone

@@ -1,7 +1,6 @@
 import SwiftData
 import SwiftUI
 
-/// Що відкрито у вікні правила: нове правило чи наявне.
 enum ReminderEditorTarget: Identifiable {
     case new
     case existing(ReminderRule)
@@ -14,9 +13,6 @@ enum ReminderEditorTarget: Identifiable {
     }
 }
 
-/// Вікно правила (аркуш знизу): тип («Через певний час» / «У певний час»), «Коли», для першого — «Через»,
-/// для другого — «О» (коліщатко годин і хвилин) і «Дні»; «Повторювати», з повтором — «Скільки разів»
-/// і «Кожні»; приклад сповіщення; для наявного правила — «Видалити нагадування».
 struct ReminderEditorView: View {
     let item: SwitchItem
     let target: ReminderEditorTarget
@@ -27,10 +23,9 @@ struct ReminderEditorView: View {
     @Environment(\.calendar) private var calendar
     @Environment(\.timeZone) private var timeZone
     @State private var draft: ReminderRuleDraft
-    /// Текст поля числа; порожнє поле — число 0, і «Зберегти» неактивна.
+    /// Порожнє поле — число 0, тож «Зберегти» неактивна.
     @State private var amountText: String
     @State private var isAmountFocused = false
-    /// Тексти полів повторів; порожнє поле — число 0, і з повтором «Зберегти» неактивна.
     @State private var repeatCountText: String
     @State private var isRepeatCountFocused = false
     @State private var repeatIntervalText: String
@@ -137,7 +132,6 @@ struct ReminderEditorView: View {
         }
     }
 
-    /// «Через»: поле числа й одиниці.
     private var durationField: some View {
         field("Через") {
             numberWithUnits(ReminderAmountField(text: $amountText, isFocused: $isAmountFocused),
@@ -153,8 +147,6 @@ struct ReminderEditorView: View {
         }
     }
 
-    /// «Скільки разів»: задане число повторів або «Поки не перемкну». Під варіантом — поле числа
-    /// зі словом «рази» чи рядок про ліміт iOS.
     private var repeatCountField: some View {
         let length = Binding<RepeatLength>(
             get: { draft.repeatsUntilToggled ? .untilToggled : .count },
@@ -194,7 +186,6 @@ struct ReminderEditorView: View {
         }
     }
 
-    /// «Кожні»: поле інтервалу повторів і одиниці.
     private var repeatIntervalField: some View {
         field("Кожні") {
             VStack(alignment: .leading, spacing: 8) {
@@ -220,7 +211,6 @@ struct ReminderEditorView: View {
         }
     }
 
-    /// Поле числа й одиниці поруч; на великих розмірах шрифту поле — окремим рядком над одиницями.
     private func numberWithUnits(_ field: ReminderAmountField, isFocused: Bool,
                                  @ViewBuilder units: () -> some View) -> some View {
         let layout = typeSize.isAccessibilitySize
@@ -232,8 +222,6 @@ struct ReminderEditorView: View {
         }
     }
 
-    /// Поле числа на картці з тонкою обвідкою, щоб не зливалося з кнопками-варіантами; поки в ньому
-    /// курсор — обвідка товща й темніша.
     private func styledNumberField(_ field: ReminderAmountField, isFocused: Bool) -> some View {
         let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
         return field
@@ -242,7 +230,6 @@ struct ReminderEditorView: View {
             .overlay(shape.strokeBorder(isFocused ? Theme.ink : Theme.fieldBorder, lineWidth: isFocused ? 2 : 1.5))
     }
 
-    /// Дрібний сірий текст під полем.
     private func note(_ text: String) -> some View {
         Text(text)
             .font(.footnote)
@@ -251,15 +238,13 @@ struct ReminderEditorView: View {
             .padding(.horizontal, 4)
     }
 
-    /// Календар у поясі, в якому коліщатко показує час.
     private var clockCalendar: Calendar {
         var calendar = calendar
         calendar.timeZone = timeZone
         return calendar
     }
 
-    /// «О»: системне коліщатко годин і хвилин. Українська локаль — 24 год без AM/PM, хоч би яка мова
-    /// телефона.
+    /// Українська локаль — 24 год без AM/PM, хоч би яка мова телефона.
     private var timePicker: some View {
         let time = Binding(
             get: { draft.time(in: clockCalendar) },
@@ -274,9 +259,7 @@ struct ReminderEditorView: View {
             .background(Theme.surface, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
     }
 
-    /// На великих розмірах шрифту тумблер — під текстом, щоб «Повторювати» не рвалося. Для «у певний час»
-    /// з повтором — примітка, що повтори плануються лише на тиждень. Як саме повторювати — нижче,
-    /// у «Скільки разів» і «Кожні».
+    /// На великих розмірах шрифту тумблер — під текстом, щоб «Повторювати» не рвалося.
     private var repeatRow: some View {
         VStack(alignment: .leading, spacing: 8) {
             if typeSize.isAccessibilitySize {
@@ -322,7 +305,6 @@ struct ReminderEditorView: View {
             .accessibilityIdentifier("reminderRepeatToggle")
     }
 
-    /// Як виглядатиме перше сповіщення.
     private var preview: some View {
         HStack(alignment: .top, spacing: 12) {
             // На великих розмірах шрифту значок уже є в заголовку, а місця для тексту мало.
@@ -396,9 +378,8 @@ struct ReminderEditorView: View {
     }
 }
 
-/// Сегментований вибір: варіанти однакової ширини в одній світлій доріжці, вибраний — темна плашка,
-/// що переїжджає між сегментами. Кожен сегмент — окрема кнопка на всю свою частину доріжки.
-/// На великих розмірах шрифту доріжка вертикальна на всю ширину, щоб слова не рвалися.
+/// Кожен сегмент — окрема кнопка на всю свою частину доріжки. На великих розмірах шрифту доріжка
+/// вертикальна, щоб слова не рвалися.
 private struct OptionRow<Value: Hashable>: View {
     let options: [Value]
     @Binding var selection: Value
@@ -453,8 +434,6 @@ private struct OptionRow<Value: Hashable>: View {
     }
 }
 
-/// «Дні»: сім кружечків з понеділка; вибраний — темний. Кружечки ростуть із розміром шрифту
-/// й переносяться в кілька рядків, якщо в один не влазять.
 private struct WeekdayPicker: View {
     @Binding var selection: ReminderWeekdays
     /// Не менше 44 pt — найменша зручна ціль для пальця.
@@ -535,7 +514,6 @@ private struct WrappingRowsLayout: Layout {
     }
 }
 
-/// «Скільки разів»: задане число повторів чи «Поки не перемкну» (`ReminderRuleDraft.repeatsUntilToggled`).
 private enum RepeatLength: String {
     case count
     case untilToggled
@@ -549,7 +527,6 @@ private enum RepeatLength: String {
 }
 
 private extension ReminderRepeatUnit {
-    /// Підпис кнопки: «хв», «год».
     var shortTitle: String {
         switch self {
         case .minutes: "хв"
@@ -586,7 +563,6 @@ private extension ReminderCondition {
 }
 
 private extension ReminderUnit {
-    /// Підпис кнопки: «хв», «год», «дні».
     var shortTitle: String {
         switch self {
         case .minutes: "хв"

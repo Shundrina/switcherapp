@@ -1,8 +1,6 @@
 import SwiftData
 import SwiftUI
 
-/// Розділ «Нагадування» на екрані перемикача: рядки правил (натискання відкриває вікно правила),
-/// «Додати нагадування» і, якщо сповіщення заборонено, «Сповіщення вимкнено» з «Відкрити Параметри».
 struct ReminderSection: View {
     let item: SwitchItem
     @Environment(ReminderService.self) private var reminders: ReminderService?
@@ -10,7 +8,7 @@ struct ReminderSection: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var editorTarget: ReminderEditorTarget?
 
-    /// Правила в порядку створення; видалене, але ще не збережене правило не показується.
+    /// Видалене, але ще не збережене правило не показується.
     private var rules: [ReminderRule] {
         (item.rules ?? []).filter { !$0.isDeleted }.sorted { $0.createdAt < $1.createdAt }
     }

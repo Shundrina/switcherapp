@@ -1,6 +1,5 @@
 import SwiftUI
 
-/// Палітра онбордингу: яскравіша за основні екрани.
 enum OnboardingPalette {
     static let background = Color(light: 0xF6F4FC, dark: 0x131026)
     static let ink = Color(light: 0x17132B, dark: 0xF4F1FF)

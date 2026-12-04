@@ -1,8 +1,8 @@
 import SwiftUI
 
-/// Значок перемикача — емодзі з набору застосунку. У SwiftData зберігається самим емодзі (`rawValue`).
+/// У SwiftData зберігається самим емодзі (`rawValue`).
 nonisolated struct SwitchIcon: Hashable, Identifiable, CaseIterable, RawRepresentable {
-    /// Емодзі. Ті, що за замовчуванням показуються як текст, записано з варіантним селектором U+FE0F —
+    /// Емодзі, що за замовчуванням показуються як текст, записано з варіантним селектором U+FE0F —
     /// так само, як їх видає клавіатура.
     let rawValue: String
     /// Назва для VoiceOver.
@@ -15,13 +15,12 @@ nonisolated struct SwitchIcon: Hashable, Identifiable, CaseIterable, RawRepresen
         self.title = title
     }
 
-    /// Значок із набору; `nil`, якщо такого емодзі в наборі немає.
     init?(rawValue: String) {
         guard let icon = Self.byRawValue[rawValue] else { return nil }
         self = icon
     }
 
-    /// Значок за назвою, яку зберігала попередня версія (case старого enum із SF Symbols).
+    /// Старі записи зберігали назву case старого enum із SF Symbols.
     init?(legacyName: String) {
         let emoji: String? = switch legacyName {
         case "drop": "💧"
@@ -38,14 +37,12 @@ nonisolated struct SwitchIcon: Hashable, Identifiable, CaseIterable, RawRepresen
         self.init(rawValue: emoji)
     }
 
-    /// Значок за замовчуванням: ✔️.
     static let check = SwitchIcon("\u{2714}\u{FE0F}", "Позначка")
 
-    /// Сім основних значків — перші комірки сітки вибору.
     static let featured: [SwitchIcon] = [check.rawValue, "🔥", "🔒", "💊", "🔌", "🪴", "💧"]
         .compactMap(SwitchIcon.init(rawValue:))
 
-    /// Увесь набір за розділами — екран «Усі значки». Кожен значок — лише в одному розділі.
+    /// Кожен значок — лише в одному розділі.
     static let sections: [SwitchIconSection] = [
         SwitchIconSection(title: "Дім", icons: [
             SwitchIcon("🏠", "Дім"), SwitchIcon("🔑", "Ключ"), SwitchIcon("🔒", "Замок"),
@@ -81,19 +78,16 @@ nonisolated struct SwitchIcon: Hashable, Identifiable, CaseIterable, RawRepresen
         ])
     ]
 
-    /// Усі значки набору в порядку розділів.
     static let allCases = sections.flatMap(\.icons)
 
     private static let byRawValue = Dictionary(uniqueKeysWithValues: allCases.map { ($0.rawValue, $0) })
 
-    /// Що показати у восьмій комірці сітки: `nil` — «…», поки вибрано один з основних;
-    /// інакше — сам вибраний значок.
+    /// Восьма комірка сітки: `nil` — «…», поки вибрано один з основних; інакше — сам вибраний значок.
     static func moreCellIcon(for selection: SwitchIcon) -> SwitchIcon? {
         featured.contains(selection) ? nil : selection
     }
 }
 
-/// Розділ екрана «Усі значки».
 nonisolated struct SwitchIconSection: Identifiable {
     let title: String
     let icons: [SwitchIcon]
@@ -101,7 +95,7 @@ nonisolated struct SwitchIconSection: Identifiable {
     var id: String { title }
 }
 
-/// Колір увімкненого перемикача. Усі кольори достатньо світлі для темного тексту.
+/// Усі кольори достатньо світлі для темного тексту (`Theme.onTone`).
 nonisolated enum SwitchTone: String, CaseIterable, Identifiable {
     case amber, coral, mint, sky, lilac, pink
 

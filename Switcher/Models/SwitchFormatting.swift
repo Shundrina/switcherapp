@@ -1,23 +1,20 @@
 import Foundation
 
-/// Тексти про дату й час перемикань. Інтерфейс лише українською, тому локаль зафіксовано.
+/// Інтерфейс лише українською, тому локаль зафіксовано.
 nonisolated enum SwitchFormatting {
     static let locale = Locale(identifier: "uk_UA")
 
-    /// Час у форматі «08:15».
     static func time(_ date: Date, calendar: Calendar = .current) -> String {
         let parts = calendar.dateComponents([.hour, .minute], from: date)
         return String(format: "%02d:%02d", parts.hour ?? 0, parts.minute ?? 0)
     }
 
-    /// «сьогодні», «вчора» або «6 листопада» — для речення про останню зміну.
     static func dayPhrase(_ date: Date, now: Date = .now, calendar: Calendar = .current) -> String {
         if calendar.isDate(date, inSameDayAs: now) { return "сьогодні" }
         if isYesterday(date, now: now, calendar: calendar) { return "вчора" }
         return date.formatted(style(calendar).day().month(.wide))
     }
 
-    /// «Сьогодні», «Вчора» або «Понеділок, 9 листопада» — заголовок дня в історії.
     static func dayTitle(_ date: Date, now: Date = .now, calendar: Calendar = .current) -> String {
         if calendar.isDate(date, inSameDayAs: now) { return "Сьогодні" }
         if isYesterday(date, now: now, calendar: calendar) { return "Вчора" }
@@ -25,7 +22,6 @@ nonisolated enum SwitchFormatting {
         return text.prefix(1).uppercased() + text.dropFirst()
     }
 
-    /// «Увімкнено сьогодні о 08:15», «Вимкнено вчора о 21:30» або «Ще не перемикали».
     static func status(isOn: Bool, lastToggledAt: Date?, now: Date = .now, calendar: Calendar = .current) -> String {
         guard let date = lastToggledAt else { return "Ще не перемикали" }
         let state = isOn ? "Увімкнено" : "Вимкнено"

@@ -1,6 +1,5 @@
 import UserNotifications
 
-/// Категорія сповіщень-нагадувань із кнопкою «Перемкнути» і показ, коли застосунок відкритий.
 /// Не прив'язано до головного актора: делегат центру сповіщень читає це з будь-якого потоку.
 nonisolated enum ReminderNotifications {
     static let categoryID = "reminder"
@@ -15,8 +14,6 @@ nonisolated enum ReminderNotifications {
     }
 }
 
-/// Те, що `ReminderScheduler` використовує з центру сповіщень: у застосунку — `UNUserNotificationCenter`,
-/// у тестах — фейк у пам'яті.
 protocol ReminderNotificationCenter: AnyObject {
     func setNotificationCategories(_ categories: Set<UNNotificationCategory>) async
     func add(_ request: UNNotificationRequest) async throws

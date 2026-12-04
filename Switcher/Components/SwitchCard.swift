@@ -1,6 +1,5 @@
 import SwiftUI
 
-/// Тло картки: коли перемикач увімкнено, колір розтікається колом від точки `origin`.
 struct FloodBackground: View {
     let isOn: Bool
     let color: Color
@@ -22,7 +21,6 @@ struct FloodBackground: View {
     }
 }
 
-/// Значок-емодзі перемикача в кружечку.
 struct IconBubble: View {
     let icon: SwitchIcon
     let isOn: Bool
@@ -38,7 +36,6 @@ struct IconBubble: View {
     }
 }
 
-/// Ліва частина картки перемикача: значок, назва й речення про останню зміну.
 struct SwitchCardLabel: View {
     let name: String
     let status: String
@@ -64,7 +61,6 @@ struct SwitchCardLabel: View {
 }
 
 extension View {
-    /// Обгортає вміст у картку перемикача з кольоровим тлом.
     func switchCard(isOn: Bool, tone: SwitchTone, cornerRadius: CGFloat = 24, origin: UnitPoint = UnitPoint(x: 0.88, y: 0.5)) -> some View {
         let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
         // `clipShape` обрізає лише малювання: коло тла, що розтікається далеко за картку, і далі
