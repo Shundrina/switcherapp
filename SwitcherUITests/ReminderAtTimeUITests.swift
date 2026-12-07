@@ -1,8 +1,8 @@
 import XCTest
 
 /// Вікно правила з вибором типу (етап 2б): «Через певний час» / «У певний час». Для «у певний час» —
-/// коліщатко часу «О» (24 год), сім кружечків днів «Пн … Нд», «Повторювати» (за замовчуванням вимкнено)
-/// з приміткою про повтори на тиждень наперед, коли повтор увімкнено.
+/// коліщатко часу «О» (24 год), сім кружечків днів «Пн … Нд», «Повторювати» (за замовчуванням вимкнено);
+/// коли повтор увімкнено — примітка про повтори на тиждень наперед на екрані «Повтори» (не на головному вікні).
 /// Логіку чернетки (значення за замовчуванням, зміна типу, «Зберегти») перевіряють модульні тести
 /// `ReminderAtTimeEditorTests`; тут — лише те, що потребує натискань.
 final class ReminderAtTimeUITests: XCTestCase {
@@ -21,8 +21,8 @@ final class ReminderAtTimeUITests: XCTestCase {
 
     /// Нове правило відкривається з «Через певний час» (є поле числа, немає коліщатка й днів) →
     /// «У певний час» → коліщатко годин і хвилин (два барабани, 24 год), сім кружечків Пн…Нд, усі вибрані,
-    /// поля числа немає, «Повторювати» вимкнено без примітки, приклад «Досі увімкнено» →
-    /// «Зберегти» → рядок «О 09:00 щодня, коли увімкнено».
+    /// поля числа немає, «Повторювати» вимкнено без примітки й без рядка «Налаштувати повтори», приклад
+    /// «Сповіщення: … · Досі увімкнено» → «Зберегти» → рядок «О 09:00 щодня, коли увімкнено».
     @MainActor
     func testAtTimeKindShowsItsFieldsWithDefaults() throws {
         let app = launchOnSwitchScreen()
@@ -54,9 +54,10 @@ final class ReminderAtTimeUITests: XCTestCase {
         XCTAssertEqual(dayOrderOnScreen(in: app), weekdays, "Дні не по порядку з понеділка")
         XCTAssertTrue(waitForValue("0", of: repeatToggle(in: app)), "Для «У певний час» повтор не вимкнено за замовчуванням")
         XCTAssertFalse(weekNote(in: app).exists, "Примітку про повтори показано, хоча «Повторювати» вимкнено")
+        XCTAssertFalse(app.reminderRepeatSettingsRow.exists, "Рядок «Налаштувати повтори» показано, хоча «Повторювати» вимкнено")
         XCTAssertTrue(
-            waitForLabel("Досі увімкнено", of: element(AccessibilityID.reminderPreviewBody, in: app)),
-            "Приклад сповіщення: «\(element(AccessibilityID.reminderPreviewBody, in: app).label)»"
+            waitForNotificationPreview(switchName: switchName, body: "Досі увімкнено", in: app),
+            "Приклад сповіщення: «\(notificationPreviewLabel(in: app))»"
         )
 
         saveEditor(in: app)
@@ -64,47 +65,72 @@ final class ReminderAtTimeUITests: XCTestCase {
         XCTAssertTrue(waitForRows(["О 09:00 щодня, коли увімкнено"], in: app), "Рядки: \(rowLabels(in: app))")
     }
 
-    /// Примітка про повтори: для «у певний час» її немає, поки «Повторювати» вимкнено; з'являється
-    /// (дослівний текст) після увімкнення, зникає після вимкнення, знову з'являється після повторного
-    /// увімкнення. Для «Через певний час» її немає й з увімкненим повтором.
+    /// Примітка про повтори — лише на екрані «Повтори» і лише для «у певний час»: для «Через певний час»
+    /// її немає й з увімкненим повтором (ні на головному вікні, ні на екрані «Повтори»); для «у певний час»
+    /// поки «Повторювати» вимкнено — немає ні примітки, ні рядка «Налаштувати повтори»; після увімкнення на
+    /// головному вікні примітки немає, а на екрані «Повтори» вона є (дослівний текст, під полем «Кожні») →
+    /// вимкнути → немає → увімкнути знову → на екрані «Повтори» знову є → «Через певний час» → на екрані
+    /// «Повтори» її немає.
     @MainActor
     func testRepeatWeekNoteFollowsRepeatToggle() throws {
         let app = launchOnSwitchScreen()
         openNewReminderEditor(in: app)
         XCTAssertTrue(waitForValue("1", of: repeatToggle(in: app)), "Передумова: для 30 хв повтор увімкнено")
         XCTAssertFalse(weekNote(in: app).exists, "Для «Через певний час» показано примітку про повтори")
+        app.openReminderRepeatSettings()
+        XCTAssertTrue(stays(weekNote(in: app), withoutBecoming: "exists == true", for: quietPeriod),
+                      "Для «Через певний час» на екрані «Повтори» показано примітку про тиждень")
+        app.closeReminderRepeatSettings()
 
-        select(kindOption("atTime", in: app), what: "«У певний час»")
+        let atTime = kindOption("atTime", in: app)
+        reveal(atTime, in: app)
+        select(atTime, what: "«У певний час»")
         let toggle = repeatToggle(in: app)
         XCTAssertTrue(waitForValue("0", of: toggle), "Після вибору «У певний час» повтор не вимкнувся")
         XCTAssertTrue(stays(weekNote(in: app), withoutBecoming: "exists == true", for: quietPeriod),
                       "Примітку показано, хоча «Повторювати» вимкнено")
+        XCTAssertFalse(app.reminderRepeatSettingsRow.exists, "Рядок «Налаштувати повтори» показано, хоча «Повторювати» вимкнено")
 
         reveal(toggle, in: app)
         flip(toggle)
         XCTAssertTrue(waitForValue("1", of: toggle), "Повтор не увімкнувся натисканням")
+        XCTAssertTrue(stays(weekNote(in: app), withoutBecoming: "exists == true", for: quietPeriod),
+                      "Примітка про тиждень лишилася на головному вікні — має бути на екрані «Повтори»")
+        app.openReminderRepeatSettings()
         let note = weekNote(in: app)
-        XCTAssertTrue(note.waitForExistence(timeout: uiTimeout), "Після увімкнення повтору немає примітки")
+        XCTAssertTrue(note.waitForExistence(timeout: uiTimeout), "Після увімкнення повтору на екрані «Повтори» немає примітки")
         XCTAssertEqual(note.label, weekNoteText)
-        XCTAssertGreaterThan(note.frame.minY, toggle.frame.minY, "Примітка не під «Повторювати»")
+        XCTAssertTrue(app.reminderRepeatScreen.exists, "Примітка є, але екрана «Повтори» не видно")
+        let intervalField = app.textFields[AccessibilityID.reminderRepeatIntervalField]
+        XCTAssertTrue(intervalField.waitForExistence(timeout: uiTimeout), "На екрані «Повтори» немає поля «Кожні»")
+        XCTAssertGreaterThan(note.frame.minY, intervalField.frame.maxY,
+                             "Примітка про тиждень не під полем «Кожні» на екрані «Повтори»: примітка \(note.frame), поле \(intervalField.frame)")
+        app.closeReminderRepeatSettings()
 
+        reveal(toggle, in: app)
         flip(toggle)
         XCTAssertTrue(waitForValue("0", of: toggle), "Повтор не вимкнувся натисканням")
-        XCTAssertTrue(weekNote(in: app).waitForNonExistence(timeout: uiTimeout), "Після вимкнення повтору примітка лишилася")
+        XCTAssertTrue(app.reminderRepeatSettingsRow.waitForNonExistence(timeout: uiTimeout), "Після вимкнення повтору лишився рядок «Налаштувати повтори»")
+        XCTAssertFalse(weekNote(in: app).exists, "Після вимкнення повтору примітка лишилася")
 
         flip(toggle)
         XCTAssertTrue(waitForValue("1", of: toggle), "Повтор не увімкнувся вдруге")
-        XCTAssertTrue(weekNote(in: app).waitForExistence(timeout: uiTimeout), "Після повторного увімкнення немає примітки")
+        app.openReminderRepeatSettings()
+        XCTAssertTrue(weekNote(in: app).waitForExistence(timeout: uiTimeout), "Після повторного увімкнення на екрані «Повтори» немає примітки")
+        app.closeReminderRepeatSettings()
 
         let afterDuration = kindOption("afterDuration", in: app)
         reveal(afterDuration, in: app)
         select(afterDuration, what: "«Через певний час»")
         XCTAssertTrue(waitForValue("1", of: repeatToggle(in: app)), "Передумова: для 30 хв повтор увімкнено")
         XCTAssertTrue(weekNote(in: app).waitForNonExistence(timeout: uiTimeout), "Для «Через певний час» лишилася примітка")
+        app.openReminderRepeatSettings()
+        XCTAssertTrue(stays(weekNote(in: app), withoutBecoming: "exists == true", for: quietPeriod),
+                      "Для «Через певний час» на екрані «Повтори» лишилася примітка про тиждень")
     }
 
     /// Приклад сповіщення для «у певний час» — за поточним станом перемикача: перемикач увімкнено,
-    /// «Завжди» → «Зараз увімкнено»; «Коли вимкнено» → «Досі вимкнено».
+    /// «Завжди» → «Сповіщення: … · Зараз увімкнено»; «Коли вимкнено» → «… · Досі вимкнено».
     @MainActor
     func testAtTimePreviewFollowsSwitchState() throws {
         let app = launchOnSwitchScreen()
@@ -112,13 +138,14 @@ final class ReminderAtTimeUITests: XCTestCase {
         XCTAssertTrue(waitForValue("1", of: app.switches[AccessibilityID.switchScreenToggle]), "Перемикач не увімкнувся")
         openNewReminderEditor(in: app)
         select(kindOption("atTime", in: app), what: "«У певний час»")
-        let body = element(AccessibilityID.reminderPreviewBody, in: app)
 
         select(conditionOption("always", in: app), what: "«Завжди»")
-        XCTAssertTrue(waitForLabel("Зараз увімкнено", of: body), "Приклад для «Завжди» на увімкненому: «\(body.label)»")
+        XCTAssertTrue(waitForNotificationPreview(switchName: switchName, body: "Зараз увімкнено", in: app),
+                      "Приклад для «Завжди» на увімкненому: «\(notificationPreviewLabel(in: app))»")
 
         select(conditionOption("off", in: app), what: "«Коли вимкнено»")
-        XCTAssertTrue(waitForLabel("Досі вимкнено", of: body), "Приклад для «Коли вимкнено»: «\(body.label)»")
+        XCTAssertTrue(waitForNotificationPreview(switchName: switchName, body: "Досі вимкнено", in: app),
+                      "Приклад для «Коли вимкнено»: «\(notificationPreviewLabel(in: app))»")
     }
 
     // MARK: - Збереження

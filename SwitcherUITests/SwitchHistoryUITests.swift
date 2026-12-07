@@ -37,4 +37,19 @@ final class SwitchHistoryUITests: XCTestCase {
         )
         XCTAssertFalse(app.staticTexts[AccessibilityID.historyEmptyText].exists, "Текст порожньої історії лишився")
     }
+
+    /// Екран перемикача → свайп від лівого краю вправо (системний жест «назад») → список. Заодно перевіряє,
+    /// що сам жест `swipeBackFromLeftEdge()` у тестах справний (на нього спираються інші екранні тести).
+    @MainActor
+    func testSwipeFromLeftEdgeReturnsToList() throws {
+        let app = XCUIApplication.launchedForTesting()
+        app.addSwitch(named: "Двері зачинені")
+        app.openSwitch(named: "Двері зачинені")
+
+        app.swipeBackFromLeftEdge()
+
+        XCTAssertTrue(app.buttons[AccessibilityID.switchNameButton].waitForNonExistence(timeout: uiTimeout),
+                      "Свайп від лівого краю не закрив екран перемикача")
+        XCTAssertTrue(app.addSwitchButton.waitForExistence(timeout: uiTimeout), "Після свайпу назад не видно списку")
+    }
 }

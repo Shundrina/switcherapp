@@ -190,7 +190,7 @@ struct ReminderRepeatInvalidSummaryTests {
         #expect(ReminderFormatting.ruleSummaryForDisplay(
             condition: .on, amount: 30, unit: .minutes, repeats: true, repeatCount: count,
             repeatsUntilToggled: untilToggled, repeatIntervalAmount: interval
-        ) == "Через 30 хв, коли увімкнено")
+        ) == "Через 30\u{00A0}хв, коли увімкнено")
         #expect(ReminderFormatting.ruleSummaryForDisplay(
             condition: .off, hour: 22, minute: 0, weekdays: .all, repeats: true, repeatCount: count,
             repeatsUntilToggled: untilToggled, repeatIntervalAmount: interval

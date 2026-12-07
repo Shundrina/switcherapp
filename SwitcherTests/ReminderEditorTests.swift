@@ -73,7 +73,7 @@ struct ReminderPreviewBodyTests {
 enum DraftChange: CaseIterable, Sendable { case condition, amount, unit, repeats }
 
 /// Чернетка правила у вікні: значення нового правила, скидання повтору при зміні одиниці,
-/// межі числа (1…999) і збереження в `ReminderRule` з оновленням `editedAt` лише при зміні.
+/// межі числа (1…120) і збереження в `ReminderRule` з оновленням `editedAt` лише при зміні.
 @MainActor
 struct ReminderRuleDraftTests {
     let container: ModelContainer
@@ -140,12 +140,18 @@ struct ReminderRuleDraftTests {
         #expect(draft.repeats == true)
     }
 
-    @Test(arguments: [(0, false), (1, true), (30, true), (999, true), (1000, false), (-1, false)])
-    func amountMustBeFromOneTo999(amount: Int, canSave: Bool) {
+    // Межа однакова для хв, год і днів (беклог, «Доповнення 2026-12-05»). Поле — до трьох цифр, тож 121…999
+    // ввести можна, але зберегти — ні.
+    @Test(arguments: [ReminderUnit.minutes, .hours, .days],
+          [(0, false), (1, true), (30, true), (120, true), (121, false), (500, false), (999, false), (1000, false),
+           (-1, false)])
+    func amountMustBeFromOneTo120(unit: ReminderUnit, bound: (amount: Int, canSave: Bool)) {
         var draft = ReminderRuleDraft()
-        draft.amount = amount
+        draft.unit = unit
+        draft.amount = bound.amount
 
-        #expect(draft.canSave == canSave)
+        #expect(draft.isTimingValid == bound.canSave)
+        #expect(draft.canSave == bound.canSave)
     }
 
     @Test func makeRuleCreatesRuleEditedAtSaveTime() {

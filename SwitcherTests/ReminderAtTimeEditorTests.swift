@@ -224,7 +224,7 @@ struct ReminderAtTimeDraftTests {
     }
 
     // Для «у певний час» число «Через» не важить: його поля на екрані немає.
-    @Test(arguments: [0, -1, 1000, 30])
+    @Test(arguments: [0, -1, 121, 1000, 30])
     func atTimeIgnoresAmount(amount: Int) {
         var draft = ReminderRuleDraft()
         draft.amount = amount
@@ -233,8 +233,8 @@ struct ReminderAtTimeDraftTests {
         #expect(draft.canSave)
     }
 
-    // Для «через певний час» дні не важать, а число — як раніше (1…999).
-    @Test(arguments: [(0, false), (1, true), (999, true), (1000, false)])
+    // Для «через певний час» дні не важать, а число — 1…120.
+    @Test(arguments: [(0, false), (1, true), (120, true), (121, false), (999, false)])
     func afterDurationIgnoresWeekdays(amount: Int, canSave: Bool) {
         var draft = ReminderRuleDraft()
         draft.kind = .atTime

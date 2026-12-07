@@ -206,9 +206,9 @@ struct ReminderAtTimeRuleTests {
         #expect(reopened.unit == .days)
     }
 
-    // Для «у певний час» поле числа не показується в правилі: некоректне число (0, 1000) у чернетці
+    // Для «у певний час» поле числа не показується в правилі: некоректне число (0, 121, 1000) у чернетці
     // не пишеться в правило — лишається попереднє коректне (у нового правила — 30 хв нової чернетки).
-    @Test(arguments: [0, 1000])
+    @Test(arguments: [0, 121, 1000])
     func newAtTimeRuleKeepsValidAmount(invalid: Int) {
         var draft = ReminderRuleDraft()
         draft.kind = .atTime
@@ -223,7 +223,7 @@ struct ReminderAtTimeRuleTests {
     }
 
     // Лише некоректне число без інших змін — «Зберегти» нічого не пише й не зсуває `editedAt`.
-    @Test(arguments: [0, 1000])
+    @Test(arguments: [0, 121, 1000])
     func invalidAmountAloneDoesNotChangeAtTimeRule(invalid: Int) {
         let edited = TestClock.date(day: 1, hour: 9, minute: 0)
         let rule = ReminderRule(condition: .always, hour: 9, minute: 0, weekdays: .all, editedAt: edited)
@@ -240,7 +240,7 @@ struct ReminderAtTimeRuleTests {
     }
 
     // Некоректне число разом з іншою зміною: інша зміна пишеться, число — ні.
-    @Test(arguments: [0, 1000])
+    @Test(arguments: [0, 121, 1000])
     func invalidAmountIsNotWrittenWithOtherChanges(invalid: Int) {
         let rule = ReminderRule(condition: .always, hour: 9, minute: 0, weekdays: .all,
                                 editedAt: TestClock.date(day: 1, hour: 9, minute: 0))

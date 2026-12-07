@@ -1,8 +1,9 @@
 import XCTest
 
-/// Гнучкі повтори у вікні правила: коли «Повторювати» увімкнено (для обох типів) — «Скільки разів»
-/// (поле числа 1–30 або «Поки не перемкну» з рядком про ліміт iOS) і «Кожні» (поле 1–120 і «хв» / «год»);
-/// коли вимкнено — блоків немає. Рядок правила описує повтори.
+/// Гнучкі повтори у вікні правила: коли «Повторювати» увімкнено (для обох типів) — у картці рядок
+/// «Налаштувати повтори», що відкриває екран «Повтори» з «Скільки разів» (поле числа 1–30 або «Поки не
+/// перемкну» з рядком про ліміт iOS) і «Кожні» (поле 1–120 і «хв» / «год»); коли вимкнено — рядка немає.
+/// Рядок правила описує повтори.
 /// Логіку (тексти, чернетка, план) перевіряють модульні тести `ReminderRepeat…Tests`; тут — те, що
 /// потребує натискань і введення.
 final class ReminderRepeatUITests: XCTestCase {
@@ -19,9 +20,11 @@ final class ReminderRepeatUITests: XCTestCase {
 
     // MARK: - Блоки з'являються й зникають разом з «Повторювати»
 
-    /// Нове правило «Через певний час» (повтор увімкнено за замовчуванням) → «Скільки разів»: вибрано
-    /// кількість, у полі 2, рядка про ліміт немає; «Кожні»: 10, «хв» → вимкнути «Повторювати» → блоків
-    /// немає → увімкнути → блоки знову з тими самими значеннями.
+    /// Нове правило «Через певний час» (повтор увімкнено за замовчуванням) → у картці рядок «Налаштувати
+    /// повтори» зі значенням «2 рази кожні 10 хв», під перемикачем; полів повторів на головному вікні немає →
+    /// екран «Повтори»: «Скільки разів» — вибрано кількість, у полі 2, рядка про ліміт немає; «Кожні»: 10, «хв»
+    /// → назад → вимкнути «Повторювати» → рядка «Налаштувати повтори» немає → увімкнути → рядок знову, на
+    /// екрані «Повтори» ті самі значення.
     @MainActor
     func testRepeatBlocksFollowRepeatToggle() throws {
         let app = launchOnSwitchScreen()
@@ -29,22 +32,36 @@ final class ReminderRepeatUITests: XCTestCase {
         let toggle = repeatToggle(in: app)
         XCTAssertTrue(waitForValue("1", of: toggle), "Передумова: для 30 хв повтор увімкнено")
 
+        let row = app.reminderRepeatSettingsRow
+        XCTAssertTrue(row.waitForExistence(timeout: uiTimeout), "З увімкненим повтором немає рядка «Налаштувати повтори»")
+        XCTAssertTrue(waitForRepeatSettingsValue("2 рази кожні 10 хв", in: app), "Рядок «Налаштувати повтори»: «\(row.plainLabelAndValue)»")
+        XCTAssertGreaterThan(row.frame.minY, toggle.frame.minY, "Рядок «Налаштувати повтори» не під перемикачем «Повторювати»")
+        expectNoRepeatBlocks(in: app, what: "На головному вікні")
+
+        app.openReminderRepeatSettings()
         expectRepeatBlocksWithDefaults(in: app)
         XCTAssertFalse(untilToggledNote(in: app).exists, "Рядок про ліміт показано, хоча «Поки не перемкну» не вибрано")
+        XCTAssertFalse(toggle.exists && toggle.isHittable, "На екрані «Повтори» є свій перемикач «Повторювати»")
+        app.closeReminderRepeatSettings()
 
         reveal(toggle, in: app)
         flip(toggle)
         XCTAssertTrue(waitForValue("0", of: toggle), "Повтор не вимкнувся натисканням")
-        expectNoRepeatBlocks(in: app)
+        XCTAssertTrue(row.waitForNonExistence(timeout: uiTimeout), "Без повтору лишився рядок «Налаштувати повтори»")
+        expectNoRepeatBlocks(in: app, what: "Без повтору")
 
         flip(toggle)
         XCTAssertTrue(waitForValue("1", of: toggle), "Повтор не увімкнувся натисканням")
+        XCTAssertTrue(row.waitForExistence(timeout: uiTimeout), "Після увімкнення повтору немає рядка «Налаштувати повтори»")
+        XCTAssertTrue(waitForRepeatSettingsValue("2 рази кожні 10 хв", in: app), "Рядок «Налаштувати повтори»: «\(row.plainLabelAndValue)»")
+        app.openReminderRepeatSettings()
         expectRepeatBlocksWithDefaults(in: app)
     }
 
-    /// «У певний час» (повтор вимкнено) → блоків немає → увімкнути «Повторювати» → блоки є разом
-    /// з приміткою про тиждень → «Поки не перемкну» → є і рядок про ліміт, і примітка про тиждень →
-    /// «Зберегти» → рядок «О 09:00 щодня, коли увімкнено · кожні 10 хв, поки не перемкну».
+    /// «У певний час» (повтор вимкнено) → рядка «Налаштувати повтори» й полів повторів немає → увімкнути
+    /// «Повторювати» → екран «Повтори»: поля є разом з приміткою про тиждень → «Поки не перемкну» → є і рядок
+    /// про ліміт, і примітка про тиждень → назад → «Зберегти» → рядок «О 09:00 щодня, коли увімкнено · кожні
+    /// 10 хв, поки не перемкну».
     @MainActor
     func testAtTimeRuleGetsRepeatBlocksWhenRepeatTurnedOn() throws {
         let app = launchOnSwitchScreen()
@@ -53,14 +70,15 @@ final class ReminderRepeatUITests: XCTestCase {
         let toggle = repeatToggle(in: app)
         XCTAssertTrue(waitForValue("0", of: toggle), "Для «У певний час» повтор не вимкнено за замовчуванням")
         XCTAssertTrue(
-            stays(countOption("count", in: app), withoutBecoming: "exists == true", for: quietPeriod),
-            "Блок «Скільки разів» показано, хоча «Повторювати» вимкнено"
+            stays(app.reminderRepeatSettingsRow, withoutBecoming: "exists == true", for: quietPeriod),
+            "Рядок «Налаштувати повтори» показано, хоча «Повторювати» вимкнено"
         )
-        expectNoRepeatBlocks(in: app)
+        expectNoRepeatBlocks(in: app, what: "Без повтору")
 
         reveal(toggle, in: app)
         flip(toggle)
         XCTAssertTrue(waitForValue("1", of: toggle), "Повтор не увімкнувся натисканням")
+        app.openReminderRepeatSettings()
         expectRepeatBlocksWithDefaults(in: app)
         XCTAssertTrue(weekNote(in: app).waitForExistence(timeout: uiTimeout), "Немає примітки про тиждень")
         XCTAssertEqual(weekNote(in: app).label, weekNoteText)
@@ -70,6 +88,7 @@ final class ReminderRepeatUITests: XCTestCase {
         select(untilToggled, what: "«Поки не перемкну»")
         XCTAssertTrue(untilToggledNote(in: app).waitForExistence(timeout: uiTimeout), "Немає рядка про ліміт під «Поки не перемкну»")
         XCTAssertTrue(weekNote(in: app).exists, "Примітка про тиждень зникла після вибору «Поки не перемкну»")
+        app.closeReminderRepeatSettings()
         saveEditor(in: app)
 
         XCTAssertTrue(
@@ -80,9 +99,10 @@ final class ReminderRepeatUITests: XCTestCase {
 
     // MARK: - Кількість, інтервал, одиниця
 
-    /// Перемикач увімкнено → нове правило: кількість 5, інтервал 2, «год» → «Зберегти» → рядок
-    /// «Через 30 хв, коли увімкнено · 5 разів кожні 2 год», заплановано перше нагадування й 5 повторів
-    /// кожні 2 год → рядок → у вікні ті самі значення.
+    /// Перемикач увімкнено → нове правило → екран «Повтори»: кількість 5, інтервал 2, «год» → назад →
+    /// рядок «Налаштувати повтори» — «5 разів кожні 2 год», приклад сповіщення не змінився → «Зберегти» →
+    /// рядок «Через 30 хв, коли увімкнено · 5 разів кожні 2 год», заплановано перше нагадування й 5 повторів
+    /// кожні 2 год → рядок → екран «Повтори» — ті самі значення.
     @MainActor
     func testChangingCountIntervalAndUnitUpdatesRowAndPlan() throws {
         let app = launchOnSwitchScreen()
@@ -90,6 +110,7 @@ final class ReminderRepeatUITests: XCTestCase {
         flip(switchToggle)
         XCTAssertTrue(waitForValue("1", of: switchToggle), "Перемикач не увімкнувся")
         openNewReminderEditor(in: app)
+        app.openReminderRepeatSettings()
 
         replaceText(in: countField(in: app), named: "поля кількості", with: "5", done: AccessibilityID.reminderRepeatCountDoneButton, in: app)
         replaceText(in: intervalField(in: app), named: "поля «Кожні»", with: "2", done: AccessibilityID.reminderRepeatIntervalDoneButton, in: app)
@@ -97,9 +118,13 @@ final class ReminderRepeatUITests: XCTestCase {
         reveal(hours, in: app)
         select(hours, what: "«год» в «Кожні»")
         XCTAssertFalse(intervalUnitOption("minutes", in: app).isSelected, "Після вибору «год» лишилося вибраним «хв»")
+        app.closeReminderRepeatSettings()
+
+        XCTAssertTrue(waitForRepeatSettingsValue("5 разів кожні 2 год", in: app),
+                      "Рядок «Налаштувати повтори»: «\(app.reminderRepeatSettingsRow.plainLabelAndValue)»")
         XCTAssertTrue(
-            waitForLabel("Увімкнено вже 30 хв", of: element(AccessibilityID.reminderPreviewBody, in: app)),
-            "Приклад сповіщення змінився від повторів: «\(element(AccessibilityID.reminderPreviewBody, in: app).label)»"
+            waitForNotificationPreview(switchName: switchName, body: "Увімкнено вже 30 хв", in: app),
+            "Приклад сповіщення змінився від повторів: «\(notificationPreviewLabel(in: app))»"
         )
         saveEditor(in: app)
 
@@ -110,6 +135,7 @@ final class ReminderRepeatUITests: XCTestCase {
         XCTAssertTrue(waitForProbe(plan, in: app), "Заплановано: «\(probeValue(in: app))»")
 
         openReminderRow(in: app)
+        app.openReminderRepeatSettings()
         XCTAssertTrue(waitForValue("5", of: countField(in: app)), "Кількість у вікні правила: «\(countField(in: app).value ?? "nil")»")
         XCTAssertTrue(waitForSelected(countOption("count", in: app)), "У вікні правила не вибрано варіант з кількістю")
         XCTAssertTrue(waitForValue("2", of: intervalField(in: app)), "Інтервал у вікні правила: «\(intervalField(in: app).value ?? "nil")»")
@@ -118,13 +144,15 @@ final class ReminderRepeatUITests: XCTestCase {
 
     // MARK: - «Поки не перемкну»
 
-    /// «Поки не перемкну» → під ним рядок про ліміт (дослівно) → назад до кількості → рядка немає →
-    /// знову «Поки не перемкну» → «Зберегти» → рядок «… · кожні 10 хв, поки не перемкну» → у вікні
-    /// правила вибрано «Поки не перемкну», рядок про ліміт є.
+    /// Екран «Повтори»: «Поки не перемкну» → під ним рядок про ліміт (дослівно) → назад до кількості →
+    /// рядка немає → знову «Поки не перемкну» → назад → рядок «Налаштувати повтори» — «кожні 10 хв, поки не
+    /// перемкну» → «Зберегти» → рядок «… · кожні 10 хв, поки не перемкну» → у вікні правила на екрані
+    /// «Повтори» вибрано «Поки не перемкну», рядок про ліміт є.
     @MainActor
     func testUntilToggledShowsNoteAndRow() throws {
         let app = launchOnSwitchScreen()
         openNewReminderEditor(in: app)
+        app.openReminderRepeatSettings()
         let untilToggled = countOption("untilToggled", in: app)
         XCTAssertTrue(untilToggled.waitForExistence(timeout: uiTimeout), "Немає варіанта «Поки не перемкну»")
         XCTAssertEqual(untilToggled.label, "Поки не перемкну")
@@ -145,6 +173,9 @@ final class ReminderRepeatUITests: XCTestCase {
 
         select(untilToggled, what: "«Поки не перемкну»")
         XCTAssertTrue(untilToggledNote(in: app).waitForExistence(timeout: uiTimeout), "Рядок про ліміт не з'явився вдруге")
+        app.closeReminderRepeatSettings()
+        XCTAssertTrue(waitForRepeatSettingsValue("кожні 10 хв, поки не перемкну", in: app),
+                      "Рядок «Налаштувати повтори»: «\(app.reminderRepeatSettingsRow.plainLabelAndValue)»")
         saveEditor(in: app)
 
         XCTAssertTrue(
@@ -153,6 +184,7 @@ final class ReminderRepeatUITests: XCTestCase {
         )
 
         openReminderRow(in: app)
+        app.openReminderRepeatSettings()
         let reopened = countOption("untilToggled", in: app)
         XCTAssertTrue(reopened.waitForExistence(timeout: uiTimeout), "У вікні правила немає «Поки не перемкну»")
         XCTAssertTrue(waitForSelected(reopened), "У вікні правила не вибрано «Поки не перемкну»")
@@ -161,23 +193,34 @@ final class ReminderRepeatUITests: XCTestCase {
 
     // MARK: - Невалідна кількість
 
-    /// Порожня кількість → «Зберегти» неактивна → «Поки не перемкну» (кількість не важить) → активна →
-    /// назад до кількості → неактивна → вимкнути «Повторювати» → активна.
+    /// Екран «Повтори»: порожня кількість → назад → «Зберегти» неактивна, рядок «Налаштувати повтори» —
+    /// «Перевірте числа» → «Поки не перемкну» (кількість не важить) → назад → активна → знову кількість →
+    /// назад → неактивна → вимкнути «Повторювати» → активна.
     @MainActor
     func testEmptyRepeatCountDisablesSaveOnlyWhenItMatters() throws {
         let app = launchOnSwitchScreen()
         openNewReminderEditor(in: app)
         let save = app.buttons[AccessibilityID.reminderEditorSaveButton]
 
+        app.openReminderRepeatSettings()
         replaceText(in: countField(in: app), named: "поля кількості", with: "", done: AccessibilityID.reminderRepeatCountDoneButton, in: app)
+        app.closeReminderRepeatSettings()
         XCTAssertTrue(waitForEnabled(false, save), "З порожньою кількістю «Зберегти» активна")
+        XCTAssertTrue(waitForRepeatSettingsValue("Перевірте числа", in: app),
+                      "Рядок «Налаштувати повтори» з порожньою кількістю: «\(app.reminderRepeatSettingsRow.plainLabelAndValue)»")
 
+        app.openReminderRepeatSettings()
         let untilToggled = countOption("untilToggled", in: app)
         reveal(untilToggled, in: app)
         select(untilToggled, what: "«Поки не перемкну»")
+        app.closeReminderRepeatSettings()
         XCTAssertTrue(waitForEnabled(true, save), "З «Поки не перемкну» «Зберегти» неактивна через порожню кількість")
 
-        select(countOption("count", in: app), what: "варіант з кількістю")
+        app.openReminderRepeatSettings()
+        let count = countOption("count", in: app)
+        reveal(count, in: app)
+        select(count, what: "варіант з кількістю")
+        app.closeReminderRepeatSettings()
         XCTAssertTrue(waitForEnabled(false, save), "Після повернення до порожньої кількості «Зберегти» активна")
 
         let toggle = repeatToggle(in: app)
@@ -189,22 +232,35 @@ final class ReminderRepeatUITests: XCTestCase {
 
     // MARK: - Межа інтервалу
 
-    /// «Кожні»: 121 → під полем «Вкажіть число від 1 до 120», «Зберегти» неактивна → 120 → підказки
-    /// немає, «Зберегти» активна.
+    /// Екран «Повтори», «Кожні»: 121 → під полем «Вкажіть число від 1 до 120», пояснення «Повтори прийдуть…»
+    /// немає (некоректні числа підказує лише текст під полем) → назад → «Зберегти» неактивна → знову «Повтори»,
+    /// 120 → підказки немає, пояснення є («через 120 і 240 хв…») → назад → «Зберегти» активна.
     @MainActor
     func testIntervalAbove120ShowsNoteAndDisablesSave() throws {
         let app = launchOnSwitchScreen()
         openNewReminderEditor(in: app)
         let save = app.buttons[AccessibilityID.reminderEditorSaveButton]
         let note = app.staticTexts[intervalLimitNoteText]
+        let explanation = app.anyElement(AccessibilityID.reminderRepeatExplanation)
 
+        app.openReminderRepeatSettings()
+        XCTAssertTrue(explanation.waitForExistence(timeout: uiTimeout), "З типовими повторами немає пояснення внизу екрана «Повтори»")
         replaceText(in: intervalField(in: app), named: "поля «Кожні»", with: "121", done: AccessibilityID.reminderRepeatIntervalDoneButton, in: app)
         XCTAssertTrue(note.waitForExistence(timeout: uiTimeout), "Під «Кожні» з 121 немає «\(intervalLimitNoteText)»")
         XCTAssertGreaterThan(note.frame.minY, intervalField(in: app).frame.minY, "Підказка не під полем «Кожні»")
+        XCTAssertTrue(explanation.waitForNonExistence(timeout: uiTimeout),
+                      "З інтервалом 121 лишилося пояснення: «\(explanation.exists ? explanation.label : "")»")
+        app.closeReminderRepeatSettings()
         XCTAssertTrue(waitForEnabled(false, save), "З інтервалом 121 «Зберегти» активна")
 
+        app.openReminderRepeatSettings()
         replaceText(in: intervalField(in: app), named: "поля «Кожні»", with: "120", done: AccessibilityID.reminderRepeatIntervalDoneButton, in: app)
         XCTAssertTrue(note.waitForNonExistence(timeout: uiTimeout), "З інтервалом 120 лишилася підказка «\(intervalLimitNoteText)»")
+        XCTAssertTrue(
+            waitForPlainLabel("Повтори прийдуть через 120 і 240 хв після першого нагадування. Перемикання зупиняє їх.", of: explanation),
+            "З інтервалом 120 пояснення: «\(explanation.exists ? explanation.label : "немає елемента")»"
+        )
+        app.closeReminderRepeatSettings()
         XCTAssertTrue(waitForEnabled(true, save), "З інтервалом 120 «Зберегти» неактивна")
     }
 
@@ -227,8 +283,9 @@ final class ReminderRepeatUITests: XCTestCase {
         XCTAssertFalse(intervalUnitOption("hours", in: app).isSelected, "«год» вибрано за замовчуванням", file: file, line: line)
     }
 
+    /// Полів повторів немає (`what` — де саме: «На головному вікні», «Без повтору»).
     @MainActor
-    private func expectNoRepeatBlocks(in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+    private func expectNoRepeatBlocks(in app: XCUIApplication, what: String, file: StaticString = #filePath, line: UInt = #line) {
         let elements: [(XCUIElement, String)] = [
             (countOption("count", in: app), "варіант з кількістю"),
             (countOption("untilToggled", in: app), "«Поки не перемкну»"),
@@ -239,7 +296,7 @@ final class ReminderRepeatUITests: XCTestCase {
             (intervalUnitOption("hours", in: app), "«год» в «Кожні»")
         ]
         for (element, name) in elements {
-            XCTAssertTrue(element.waitForNonExistence(timeout: uiTimeout), "Без повтору лишилося: \(name)", file: file, line: line)
+            XCTAssertTrue(element.waitForNonExistence(timeout: uiTimeout), "\(what) є: \(name)", file: file, line: line)
         }
     }
 

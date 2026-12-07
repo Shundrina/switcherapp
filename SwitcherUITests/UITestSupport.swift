@@ -70,11 +70,29 @@ enum AccessibilityID {
     static func reminderUnitOption(_ unit: String) -> String { "reminderUnitOption_\(unit)" }
     /// Поле числа (`UITextField`, числова клавіатура).
     static let reminderAmountField = "reminderAmountField"
-    /// Перемикач «Повторювати».
+    /// «Готово» на панелі над клавіатурою поля «Через».
+    static let reminderAmountDoneButton = "reminderAmountDoneButton"
+    /// Перемикач «Повторювати» (картка «Повторювати» на головному вікні правила).
     static let reminderRepeatToggle = "reminderRepeatToggle"
-    /// Приклад сповіщення: заголовок («🔥 Газ горить») і текст («Увімкнено вже 30 хв»).
-    static let reminderPreviewTitle = "reminderPreviewTitle"
-    static let reminderPreviewBody = "reminderPreviewBody"
+    /// Речення-підсумок угорі головного вікна правила (мітка — текст речення, наприклад «Нагадаю через 30 хв,
+    /// якщо досі увімкнено, а далі ще 2 рази кожні 10 хв.»; некоректне «Через» / жодного дня — підказка).
+    static let reminderSummary = "reminderSummary"
+    /// Рядок «Налаштувати повтори» в картці «Повторювати» (лише коли повтор увімкнено): кнопка, що відкриває
+    /// екран «Повтори». Мітка (разом зі значенням доступності, якщо воно окремо) містить «Налаштувати повтори»
+    /// і поточне значення: «2 рази кожні 10 хв», «кожні 10 хв, поки не перемкну», «Перевірте числа».
+    static let reminderRepeatSettingsRow = "reminderRepeatSettingsRow"
+    /// Рядок прикладу сповіщення внизу головного вікна: «Сповіщення: <назва> · <текст>».
+    static let reminderNotificationPreview = "reminderNotificationPreview"
+    // Екран «Повтори» (перехід усередині аркуша правила). Панель навігації — системна (рішення 2026-12-06):
+    // кнопка «назад» з міткою «Нагадування» і заголовок «Повтори» — у ній; свого ідентифікатора на системну
+    // кнопку не покласти, тож тести шукають її за міткою (`XCUIApplication.reminderRepeatBackButton`).
+    /// Будь-який елемент-контейнер екрана «Повтори» (наприклад, його прокрутка): є, лише поки екран відкрито.
+    static let reminderRepeatScreen = "reminderRepeatScreen"
+    /// Речення-підсумок угорі екрана «Повтори» — той самий текст, що `reminderSummary`.
+    static let reminderRepeatSummary = "reminderRepeatSummary"
+    /// Пояснення внизу екрана «Повтори»: «Повтори прийдуть через 10 і 20 хв після першого нагадування.
+    /// Перемикання зупиняє їх.» / «Перемикання зупиняє повтори.».
+    static let reminderRepeatExplanation = "reminderRepeatExplanation"
     /// «Видалити нагадування» — лише у вікні наявного правила.
     static let reminderDeleteButton = "reminderDeleteButton"
     /// Тип правила вгорі вікна: кнопка `"reminderKindOption_" + ReminderKind.rawValue` (`afterDuration` —
@@ -86,9 +104,10 @@ enum AccessibilityID {
     /// «Дні» (лише «у певний час»): кружечок дня — `"reminderWeekday_" + mon|tue|wed|thu|fri|sat|sun`
     /// (кнопка; вибраний має рису доступності `isSelected`).
     static func reminderWeekday(_ day: String) -> String { "reminderWeekday_\(day)" }
-    /// Примітка під «Повторювати» про повтори на тиждень наперед (лише «у певний час» з увімкненим повтором).
+    /// Примітка про повтори на тиждень наперед — на екрані «Повтори», лише для «у певний час» (на головному
+    /// вікні її немає).
     static let reminderRepeatWeekNote = "reminderRepeatWeekNote"
-    // Гнучкі повтори: блоки «Скільки разів» і «Кожні» — лише коли «Повторювати» увімкнено (для обох типів).
+    // Гнучкі повтори: блоки «Скільки разів» і «Кожні» — на екрані «Повтори».
     /// «Скільки разів»: кнопка-варіант `"reminderRepeatCountOption_" + count|untilToggled` (`OptionRow`, як вибір
     /// типу): `count` — кількість у полі числа, `untilToggled` — «Поки не перемкну»; вибрана має рису `isSelected`.
     static func reminderRepeatCountOption(_ option: String) -> String { "reminderRepeatCountOption_\(option)" }
@@ -261,6 +280,189 @@ extension XCUIApplication {
         back.tapAfterSystemBanner(file: file, line: line)
         XCTAssertTrue(addSwitchButton.waitForExistence(timeout: uiTimeout), "Список не показано", file: file, line: line)
     }
+
+    // MARK: Аркуш правила
+
+    /// Будь-який елемент з ідентифікатором `identifier`.
+    @MainActor
+    func anyElement(_ identifier: String) -> XCUIElement {
+        descendants(matching: .any).matching(identifier: identifier).firstMatch
+    }
+
+    /// Екран «Повтори» (є, лише поки він відкритий).
+    @MainActor
+    var reminderRepeatScreen: XCUIElement {
+        anyElement(AccessibilityID.reminderRepeatScreen)
+    }
+
+    /// Рядок «Налаштувати повтори» на головному вікні правила.
+    @MainActor
+    var reminderRepeatSettingsRow: XCUIElement {
+        buttons[AccessibilityID.reminderRepeatSettingsRow]
+    }
+
+    /// Прокручує аркуш правила (головне вікно чи екран «Повтори») до елемента — вгору чи вниз. Жест — по
+    /// правому полю аркуша, поза кнопками, полями й коліщатком, щоб нічого не натиснути й не прокрутити барабанів.
+    /// Клавіатуру тести ховають перед прокручуванням.
+    @MainActor
+    func revealInReminderSheet(_ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
+        let window = windows.element(boundBy: 0)
+        for _ in 0..<6 where !element.isHittable {
+            let frame = window.frame
+            let x = frame.maxX - 6
+            let upper = window.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: x, dy: frame.height * 0.35))
+            let lower = window.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: x, dy: frame.height * 0.7))
+            if element.frame.midY < frame.midY {
+                upper.press(forDuration: 0.05, thenDragTo: lower, withVelocity: .default, thenHoldForDuration: 0.05)
+            } else {
+                lower.press(forDuration: 0.05, thenDragTo: upper, withVelocity: .default, thenHoldForDuration: 0.05)
+            }
+        }
+        XCTAssertTrue(element.isHittable, "Елемент «\(element.label)» не видно навіть після прокрутки аркуша правила", file: file, line: line)
+    }
+
+    /// Натискає «Налаштувати повтори» на головному вікні правила й чекає на екран «Повтори».
+    @MainActor
+    func openReminderRepeatSettings(file: StaticString = #filePath, line: UInt = #line) {
+        let row = reminderRepeatSettingsRow
+        XCTAssertTrue(row.waitForExistence(timeout: uiTimeout), "Немає рядка «Налаштувати повтори» — «Повторювати» вимкнено?", file: file, line: line)
+        revealInReminderSheet(row, file: file, line: line)
+        row.tap()
+        XCTAssertTrue(reminderRepeatScreen.waitForExistence(timeout: uiTimeout), "Натискання на «Налаштувати повтори» не відкрило екран «Повтори»", file: file, line: line)
+    }
+
+    /// Системний жест «назад»: палець ставиться біля самого лівого краю екрана (≈4 pt від краю, посередині
+    /// висоти) і тягнеться вправо до 80 % ширини. Справність жесту перевіряє
+    /// `SwitchHistoryUITests.testSwipeFromLeftEdgeReturnsToList` (екран перемикача → список).
+    @MainActor
+    func swipeBackFromLeftEdge() {
+        let window = windows.element(boundBy: 0)
+        let start = window.coordinate(withNormalizedOffset: CGVector(dx: 0.01, dy: 0.5))
+        let end = window.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.5))
+        start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .default, thenHoldForDuration: 0.05)
+    }
+
+    /// Мітка системної кнопки «назад» на екрані «Повтори» (на iOS 26 на екрані лише стрілка, «Нагадування» — мітка для VoiceOver).
+    static let reminderRepeatBackTitle = "Нагадування"
+    /// Заголовок екрана «Повтори» на системній панелі навігації.
+    static let reminderRepeatTitle = "Повтори"
+
+    /// Системна кнопка «назад» на панелі навігації екрана «Повтори» — «‹ Нагадування». Шукається лише на панелях
+    /// навігації: своя кнопка з тим самим підписом у вмісті екрана сюди не потрапляє. Панель екрана перемикача
+    /// під аркушем теж є в дереві доступності, але її кнопка «назад» — «Перемикачі».
+    @MainActor
+    var reminderRepeatBackButton: XCUIElement {
+        navigationBars.buttons.matching(NSPredicate(format: "label == %@", Self.reminderRepeatBackTitle)).firstMatch
+    }
+
+    /// Системна панель навігації екрана «Повтори» — та, на якій кнопка «назад» «Нагадування».
+    @MainActor
+    var reminderRepeatNavigationBar: XCUIElement {
+        navigationBars.containing(NSPredicate(format: "elementType == %d AND label == %@",
+                                              XCUIElement.ElementType.button.rawValue, Self.reminderRepeatBackTitle))
+            .firstMatch
+    }
+
+    /// Екран «Повтори» показує системну панель навігації: на ній кнопка «назад» «Нагадування» (її можна натиснути)
+    /// і заголовок «Повтори». Свого заголовка «Повтори» й своєї кнопки «Нагадування» у вмісті екрана немає —
+    /// усі такі елементи на екрані лежать на панелі.
+    @MainActor
+    func expectReminderRepeatSystemNavigationBar(file: StaticString = #filePath, line: UInt = #line) {
+        let bar = reminderRepeatNavigationBar
+        XCTAssertTrue(bar.waitForExistence(timeout: uiTimeout),
+                      "На екрані «Повтори» немає системної панелі навігації з кнопкою «‹ Нагадування» (панелі: \(navigationBarsDescription))",
+                      file: file, line: line)
+        let back = reminderRepeatBackButton
+        XCTAssertTrue(waitUntil { back.exists && back.isHittable },
+                      "Системну кнопку «‹ Нагадування» не можна натиснути", file: file, line: line)
+        let title = NSPredicate(format: "label == %@", Self.reminderRepeatTitle)
+        let barTitles = bar.staticTexts.matching(title)
+        XCTAssertTrue(barTitles.firstMatch.waitForExistence(timeout: uiTimeout),
+                      "На панелі навігації екрана «Повтори» немає заголовка «Повтори» (панелі: \(navigationBarsDescription))",
+                      file: file, line: line)
+        XCTAssertEqual(staticTexts.matching(title).count, barTitles.count,
+                       "На екрані «Повтори» є свій заголовок «Повтори» поза панеллю навігації", file: file, line: line)
+        let backLabel = NSPredicate(format: "label == %@", Self.reminderRepeatBackTitle)
+        XCTAssertEqual(buttons.matching(backLabel).count, navigationBars.buttons.matching(backLabel).count,
+                       "На екрані «Повтори» є своя кнопка «Нагадування» поза панеллю навігації", file: file, line: line)
+    }
+
+    /// Головне вікно правила — без системної панелі навігації: лише своя шапка «Скасувати» / «Зберегти»
+    /// (обидві можна натиснути, і вони не на панелі навігації). Панель екрана перемикача під аркушем є в дереві
+    /// доступності, але закрита аркушем, тож її натиснути не можна; тому перевіряється, що жодної панелі
+    /// навігації натиснути не можна. Чекає, поки панель «Повторів» сховається після повернення.
+    @MainActor
+    func expectReminderEditorOwnHeaderOnly(file: StaticString = #filePath, line: UInt = #line) {
+        let cancel = buttons[AccessibilityID.reminderEditorCancelButton]
+        let save = buttons[AccessibilityID.reminderEditorSaveButton]
+        XCTAssertTrue(save.waitForExistence(timeout: uiTimeout), "Немає «Зберегти» — головне вікно правила не показано", file: file, line: line)
+        let noBar = waitUntil { self.navigationBars.allElementsBoundByIndex.allSatisfy { !$0.isHittable } }
+        XCTAssertTrue(noBar, "На головному вікні правила видно системну панель навігації (панелі: \(navigationBarsDescription))",
+                      file: file, line: line)
+        revealInReminderSheet(save, file: file, line: line)
+        XCTAssertTrue(cancel.isHittable, "На головному вікні правила «Скасувати» не можна натиснути", file: file, line: line)
+        XCTAssertTrue(save.isHittable, "На головному вікні правила «Зберегти» не можна натиснути", file: file, line: line)
+        XCTAssertFalse(navigationBars.buttons[AccessibilityID.reminderEditorCancelButton].exists,
+                       "«Скасувати» — на системній панелі навігації, а не у своїй шапці", file: file, line: line)
+        XCTAssertFalse(navigationBars.buttons[AccessibilityID.reminderEditorSaveButton].exists,
+                       "«Зберегти» — на системній панелі навігації, а не у своїй шапці", file: file, line: line)
+    }
+
+    /// Панелі навігації в дереві доступності (для повідомлень про помилку): кнопки й написи на кожній.
+    @MainActor
+    var navigationBarsDescription: String {
+        let bars = navigationBars.allElementsBoundByIndex.map { bar in
+            let items = bar.buttons.allElementsBoundByIndex.map { "кнопка «\($0.label)»" }
+                + bar.staticTexts.allElementsBoundByIndex.map { "напис «\($0.label)»" }
+            return "[\(items.joined(separator: ", ")); натиснути \(bar.isHittable ? "можна" : "не можна")]"
+        }
+        return bars.isEmpty ? "немає" : bars.joined(separator: " ")
+    }
+
+    /// Повертається з екрана «Повтори» системною кнопкою «‹ Нагадування» на панелі навігації й чекає на головне
+    /// вікно правила.
+    @MainActor
+    func closeReminderRepeatSettings(file: StaticString = #filePath, line: UInt = #line) {
+        let back = reminderRepeatBackButton
+        XCTAssertTrue(back.waitForExistence(timeout: uiTimeout),
+                      "На екрані «Повтори» немає системної кнопки «‹ Нагадування» на панелі навігації (панелі: \(navigationBarsDescription))",
+                      file: file, line: line)
+        XCTAssertTrue(waitUntil { back.isHittable }, "Системну кнопку «‹ Нагадування» не можна натиснути", file: file, line: line)
+        back.tap()
+        XCTAssertTrue(reminderRepeatScreen.waitForNonExistence(timeout: uiTimeout), "Екран «Повтори» не закрився після «‹ Нагадування»", file: file, line: line)
+        XCTAssertTrue(
+            buttons[AccessibilityID.reminderEditorSaveButton].waitForExistence(timeout: uiTimeout),
+            "Після «‹ Нагадування» не видно головного вікна правила (немає «Зберегти»)", file: file, line: line
+        )
+    }
+}
+
+/// Чекає, поки умова стане істинною (перевіряє кожні пів секунди). Те саме, що `XCTestCase.waitForCondition`,
+/// для помічників поза тестовим класом.
+@MainActor
+func waitUntil(timeout: TimeInterval = uiTimeout, _ condition: () -> Bool) -> Bool {
+    let deadline = Date.now.addingTimeInterval(timeout)
+    repeat {
+        if condition() { return true }
+        _ = XCTWaiter().wait(for: [XCTestExpectation(description: "пауза")], timeout: 0.5)
+    } while Date.now < deadline
+    return condition()
+}
+
+/// Текст зі звичайними пробілами замість нерозривних (U+00A0): видимі тексти можуть мати нерозривні пробіли.
+func plainText(_ text: String) -> String {
+    text.replacingOccurrences(of: "\u{00A0}", with: " ")
+}
+
+extension XCUIElement {
+    /// Мітка і значення доступності разом (зі звичайними пробілами): рядок-кнопка може віддати значення
+    /// і в мітці, і окремо в `value`.
+    @MainActor
+    var plainLabelAndValue: String {
+        guard exists else { return "" }
+        let value = (self.value as? String) ?? ""
+        return plainText(value.isEmpty ? label : "\(label) \(value)")
+    }
 }
 
 /// Скільки чекати, поки системний банер сповіщення сховається сам (на iPhone — близько 5 с).
@@ -345,5 +547,49 @@ extension XCTestCase {
     func waitForLabel(_ expected: String, of element: XCUIElement, timeout: TimeInterval = uiTimeout) -> Bool {
         let expectation = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", expected), object: element)
         return XCTWaiter().wait(for: [expectation], timeout: timeout) == .completed
+    }
+
+    /// Чекає, поки умова стане істинною (перевіряє кожні пів секунди).
+    @MainActor
+    func waitForCondition(timeout: TimeInterval = uiTimeout, _ condition: () -> Bool) -> Bool {
+        waitUntil(timeout: timeout, condition)
+    }
+
+    /// Чекає, поки мітка елемента — без різниці між звичайними й нерозривними пробілами — стане `expected`.
+    @MainActor
+    func waitForPlainLabel(_ expected: String, of element: XCUIElement, timeout: TimeInterval = uiTimeout) -> Bool {
+        waitForCondition(timeout: timeout) { element.exists && plainText(element.label) == expected }
+    }
+
+    /// Чекає, поки рядок «Налаштувати повтори» покаже рівно значення `value`: мітка — «Налаштувати повтори»,
+    /// значення доступності — `value` (без різниці між звичайними й нерозривними пробілами). Точне порівняння:
+    /// «5 разів кожні 10 хв» не збігається з «15 разів кожні 10 хв».
+    @MainActor
+    func waitForRepeatSettingsValue(_ value: String, in app: XCUIApplication, timeout: TimeInterval = uiTimeout) -> Bool {
+        let row = app.reminderRepeatSettingsRow
+        return waitForCondition(timeout: timeout) {
+            row.exists && plainText(row.label) == "Налаштувати повтори"
+                && plainText((row.value as? String) ?? "") == value
+        }
+    }
+
+    /// Чекає, поки рядок прикладу сповіщення стане рівно «Сповіщення: <значок> <назва> · <текст>» — заголовок
+    /// як у справжньому сповіщенні (значок, пробіл, назва перемикача `switchName`) і текст `body`. Значок за
+    /// замовчуванням — ✔️ (U+2714 U+FE0F), як у нового перемикача; інший — передати явно в `icon`.
+    @MainActor
+    func waitForNotificationPreview(switchName: String, body: String, icon: String = "\u{2714}\u{FE0F}",
+                                    in app: XCUIApplication, timeout: TimeInterval = uiTimeout) -> Bool {
+        let preview = app.anyElement(AccessibilityID.reminderNotificationPreview)
+        let expected = "Сповіщення: \(icon) \(switchName) · \(body)"
+        return waitForCondition(timeout: timeout) {
+            preview.exists && plainText(preview.label) == expected
+        }
+    }
+
+    /// Мітка рядка прикладу сповіщення (для повідомлень про помилку).
+    @MainActor
+    func notificationPreviewLabel(in app: XCUIApplication) -> String {
+        let preview = app.anyElement(AccessibilityID.reminderNotificationPreview)
+        return preview.exists ? preview.label : "немає рядка"
     }
 }

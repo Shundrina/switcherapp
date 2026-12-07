@@ -30,6 +30,7 @@ struct ReminderEditorView: View {
     @State private var isRepeatCountFocused = false
     @State private var repeatIntervalText: String
     @State private var isRepeatIntervalFocused = false
+    @State private var isShowingRepeats = false
     /// Ширина полів чисел росте з розміром шрифту, щоб три цифри не обрізалися.
     @ScaledMetric(relativeTo: .title3) private var amountFieldWidth: CGFloat = 76
     @ScaledMetric(relativeTo: .title3) private var amountFieldHeight: CGFloat = 52
@@ -52,6 +53,35 @@ struct ReminderEditorView: View {
     }
 
     var body: some View {
+        // Головне вікно — зі своєю шапкою замість панелі навігації, як інші аркуші; «Скасувати» / «Зберегти»
+        // лише тут, а чернетка спільна, тож повернення з «Повторів» нічого не губить. «Повтори» — із системною
+        // панеллю: кнопка «назад» і свайп назад — системні.
+        NavigationStack {
+            mainScreen
+                // Не показується (панель схована), але з нього підпис системної кнопки «‹ Нагадування».
+                .navigationTitle("Нагадування")
+                .toolbar(.hidden, for: .navigationBar)
+                .navigationDestination(isPresented: $isShowingRepeats) {
+                    repeatScreen
+                        .navigationTitle("Повтори")
+                        .navigationBarTitleDisplayMode(.inline)
+                }
+        }
+        .tint(Theme.ink)
+        .presentationBackground(Theme.background)
+        .presentationDragIndicator(.visible)
+        .onChange(of: amountText) { _, text in
+            draft.amount = Int(text) ?? 0
+        }
+        .onChange(of: repeatCountText) { _, text in
+            draft.repeatCount = Int(text) ?? 0
+        }
+        .onChange(of: repeatIntervalText) { _, text in
+            draft.repeatIntervalAmount = Int(text) ?? 0
+        }
+    }
+
+    private var mainScreen: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 SheetHeader(
@@ -69,6 +99,7 @@ struct ReminderEditorView: View {
                     .dynamicTypeSize(...DynamicTypeSize.accessibility2)
                     .foregroundStyle(Theme.ink)
                     .padding(.horizontal, 4)
+                summaryCard(identifier: "reminderSummary")
                 OptionRow(
                     options: [ReminderKind.afterDuration, .atTime],
                     selection: $draft.kind,
@@ -94,17 +125,15 @@ struct ReminderEditorView: View {
                             .dynamicTypeSize(...DynamicTypeSize.accessibility1)
                     }
                 }
-                repeatRow
-                if draft.repeats {
-                    repeatCountField
-                    repeatIntervalField
-                }
-                field("Приклад сповіщення") {
+                repeatCard
+                if draft.isTimingValid {
                     preview
                 }
                 if existingRule != nil {
                     Button(role: .destructive, action: deleteRule) {
                         Text("Видалити нагадування")
+                            .wrapsWholeWords()
+                            .multilineTextAlignment(.center)
                             .font(.body.weight(.semibold))
                             .foregroundStyle(Theme.warning)
                             .frame(maxWidth: .infinity, minHeight: 52)
@@ -118,18 +147,51 @@ struct ReminderEditorView: View {
         }
         .scrollDismissesKeyboard(.immediately)
         .background(Theme.background)
-        .tint(Theme.ink)
-        .presentationBackground(Theme.background)
-        .presentationDragIndicator(.visible)
-        .onChange(of: amountText) { _, text in
-            draft.amount = Int(text) ?? 0
+    }
+
+    private var repeatScreen: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 20) {
+                summaryCard(identifier: "reminderRepeatSummary")
+                repeatCountField
+                repeatIntervalField
+                if draft.kind == .atTime {
+                    note("Повтори плануються на тиждень наперед. Якщо тиждень не відкривати застосунок, приходитиме лише перше нагадування.")
+                        .accessibilityIdentifier("reminderRepeatWeekNote")
+                }
+                // Некоректні числа підказують тексти під полями.
+                if draft.repeatSettings.isValid {
+                    note(ReminderFormatting.repeatExplanation(draft.repeatSettings))
+                        .accessibilityIdentifier("reminderRepeatExplanation")
+                }
+            }
+            .padding(16)
         }
-        .onChange(of: repeatCountText) { _, text in
-            draft.repeatCount = Int(text) ?? 0
+        .scrollDismissesKeyboard(.immediately)
+        .background(Theme.background)
+        .accessibilityIdentifier("reminderRepeatScreen")
+    }
+
+    /// Картка кольору перемикача, як увімкнений перемикач: темний текст і значок на світлому кружечку,
+    /// однаково в обох темах. Речення читається VoiceOver одним елементом; значок — лише прикраса.
+    private func summaryCard(identifier: String) -> some View {
+        HStack(alignment: .top, spacing: 12) {
+            if !typeSize.isAccessibilitySize {
+                IconBubble(icon: item.icon, isOn: true, size: 40)
+                    .accessibilityHidden(true)
+            }
+            Text(draft.summarySentence)
+                .wrapsWholeWords()
+                .font(.body.weight(.semibold))
+                .foregroundStyle(Theme.onTone)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, minHeight: typeSize.isAccessibilitySize ? nil : 40, alignment: .leading)
         }
-        .onChange(of: repeatIntervalText) { _, text in
-            draft.repeatIntervalAmount = Int(text) ?? 0
-        }
+        .padding(16)
+        .background(item.tone.color, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(draft.summarySentence)
+        .accessibilityIdentifier(identifier)
     }
 
     private var durationField: some View {
@@ -164,18 +226,25 @@ struct ReminderEditorView: View {
                     note("iPhone тримає до 64 сповіщень наперед, тож повтори поповнюються, коли відкриваєш застосунок.")
                         .accessibilityIdentifier("reminderRepeatUntilToggledNote")
                 } else {
-                    HStack(spacing: 10) {
+                    // На великих розмірах шрифту підпис — під полем: поруч «першого» не влазить і рветься
+                    // посеред слова.
+                    let layout = typeSize.isAccessibilitySize
+                        ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+                        : AnyLayout(HStackLayout(spacing: 10))
+                    layout {
                         styledNumberField(
                             ReminderAmountField(text: $repeatCountText, isFocused: $isRepeatCountFocused,
                                                 maxDigits: 2, fieldIdentifier: "reminderRepeatCountField",
                                                 doneButtonIdentifier: "reminderRepeatCountDoneButton",
-                                                fieldLabel: "Скільки разів"),
+                                                fieldLabel: "Скільки разів після першого"),
                             isFocused: isRepeatCountFocused
                         )
-                        // Для VoiceOver досить підпису поля.
-                        Text(ReminderFormatting.timesWord(draft.repeatCount))
+                        // Зміст підпису вже в мітці поля («Скільки разів після першого») — VoiceOver не читає його вдруге.
+                        Text(ReminderFormatting.repeatCountCaption(draft.repeatCount))
+                            .wrapsWholeWords()
                             .font(.body.weight(.medium))
                             .foregroundStyle(Theme.ink)
+                            .fixedSize(horizontal: false, vertical: true)
                             .accessibilityHidden(true)
                     }
                     if !ReminderRepeatSettings.countRange.contains(draft.repeatCount) {
@@ -232,6 +301,7 @@ struct ReminderEditorView: View {
 
     private func note(_ text: String) -> some View {
         Text(text)
+            .wrapsWholeWords()
             .font(.footnote)
             .foregroundStyle(Theme.muted)
             .fixedSize(horizontal: false, vertical: true)
@@ -261,8 +331,8 @@ struct ReminderEditorView: View {
     }
 
     /// На великих розмірах шрифту тумблер — під текстом, щоб «Повторювати» не рвалося.
-    private var repeatRow: some View {
-        VStack(alignment: .leading, spacing: 8) {
+    private var repeatCard: some View {
+        VStack(alignment: .leading, spacing: 10) {
             if typeSize.isAccessibilitySize {
                 VStack(alignment: .leading, spacing: 8) {
                     repeatText
@@ -276,17 +346,73 @@ struct ReminderEditorView: View {
                     repeatToggle
                 }
             }
-            if draft.kind == .atTime && draft.repeats {
-                Text("Повтори плануються на тиждень наперед. Якщо тиждень не відкривати застосунок, приходитиме лише перше нагадування.")
-                    .font(.footnote)
-                    .foregroundStyle(Theme.muted)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityIdentifier("reminderRepeatWeekNote")
+            if draft.repeats {
+                Rectangle()
+                    .fill(Theme.line)
+                    .frame(height: 1)
+                repeatSettingsRow
             }
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
         .background(Theme.surface, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+    }
+
+    /// Якщо значення поруч з назвою не влазить (великий шрифт, «поки не перемкну»), воно переходить під назву.
+    private var repeatSettingsRow: some View {
+        let value = ReminderFormatting.repeatSettingsValue(draft.repeatSettings)
+        let valueColor = draft.repeatSettings.isValid ? Theme.muted : Theme.warning
+        let title = Text("Налаштувати повтори")
+            .wrapsWholeWords()
+            .font(.body.weight(.medium))
+            .foregroundStyle(Theme.ink)
+        let valueText = Text(value)
+            .wrapsWholeWords()
+            .font(.subheadline)
+            .foregroundStyle(valueColor)
+        return Button {
+            isShowingRepeats = true
+        } label: {
+            HStack(spacing: 8) {
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 8) {
+                        title.lineLimit(1)
+                        Spacer(minLength: 8)
+                        valueText.lineLimit(1)
+                    }
+                    VStack(alignment: .leading, spacing: 2) {
+                        ViewThatFits(in: .horizontal) {
+                            title.lineLimit(1)
+                            // «Налаштувати» на найбільших розмірах шрифту ширше за рядок: кожне слово
+                            // окремим рядком і трохи зменшується, а не рветься.
+                            VStack(alignment: .leading, spacing: 0) {
+                                titleWord("Налаштувати")
+                                titleWord("повтори")
+                            }
+                        }
+                        valueText.fixedSize(horizontal: false, vertical: true)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                Image(systemName: "chevron.right")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(Theme.muted)
+            }
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Налаштувати повтори")
+        .accessibilityValue(value)
+        .accessibilityIdentifier("reminderRepeatSettingsRow")
+    }
+
+    private func titleWord(_ word: String) -> some View {
+        Text(word)
+            .font(.body.weight(.medium))
+            .foregroundStyle(Theme.ink)
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
     }
 
     private var repeatText: some View {
@@ -306,45 +432,23 @@ struct ReminderEditorView: View {
             .accessibilityIdentifier("reminderRepeatToggle")
     }
 
+    /// Заголовок і текст — як у справжньому сповіщенні; для «у певний час» текст за поточним станом
+    /// перемикача. З некоректним часом рядка немає: підказку показує речення-підсумок.
     private var preview: some View {
-        HStack(alignment: .top, spacing: 12) {
-            // На великих розмірах шрифту значок уже є в заголовку, а місця для тексту мало.
-            if !typeSize.isAccessibilitySize {
-                IconBubble(icon: item.icon, isOn: false, size: 40)
-                    .accessibilityHidden(true)
-            }
-            VStack(alignment: .leading, spacing: 2) {
-                Text(ReminderFormatting.title(icon: item.icon, name: item.name))
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(Theme.ink)
-                    .accessibilityIdentifier("reminderPreviewTitle")
-                Text(previewBody)
-                    .font(.subheadline)
-                    .foregroundStyle(draft.isTimingValid ? Theme.ink : Theme.muted)
-                    .accessibilityIdentifier("reminderPreviewBody")
-                Text("Кнопка «Перемкнути» в сповіщенні перемикає, не відкриваючи застосунок.")
-                    .font(.footnote)
-                    .foregroundStyle(Theme.muted)
-                    .padding(.top, 6)
-            }
-            Spacer(minLength: 0)
-        }
-        .padding(14)
-        .background(Theme.surface, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-    }
-
-    /// Для «у певний час» — за поточним станом перемикача, як і в запланованому сповіщенні. Від повторів
-    /// не залежить: некоректні числа в них підказує текст під полем.
-    private var previewBody: String {
-        guard draft.isTimingValid else {
-            return draft.kind == .atTime ? "Виберіть хоча б один день" : "Вкажіть число від 1 до 999"
-        }
-        return draft.previewBody(isOn: item.isOn)
+        Text("Сповіщення: " + ReminderFormatting.title(icon: item.icon, name: item.name) + " · "
+             + draft.previewBody(isOn: item.isOn))
+            .wrapsWholeWords()
+            .font(.footnote)
+            .foregroundStyle(Theme.muted)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, 4)
+            .accessibilityIdentifier("reminderNotificationPreview")
     }
 
     private func field(_ title: String, @ViewBuilder content: () -> some View) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(title)
+                .wrapsWholeWords()
                 .capsStyle()
                 .padding(.horizontal, 4)
             content()
@@ -404,6 +508,7 @@ private struct OptionRow<Value: Hashable>: View {
                     selection = option
                 } label: {
                     Text(option[keyPath: title])
+                        .wrapsWholeWords()
                         .font(.subheadline.weight(.semibold))
                         .multilineTextAlignment(.center)
                         .lineLimit(isLarge ? nil : 2)

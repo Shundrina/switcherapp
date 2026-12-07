@@ -2,8 +2,9 @@ import Foundation
 
 /// Значення обох типів правила живуть у чернетці одночасно: перемикання типу туди й назад нічого не губить.
 nonisolated struct ReminderRuleDraft: Equatable {
-    /// Поле — до трьох цифр.
-    static let amountRange = 1...999
+    /// Поле — до трьох цифр, тож у ньому можна набрати й більше. Збережені раніше правила з числом понад 120
+    /// планувальник планує як були; у вікні правила таке число треба виправити, щоб зберегти.
+    static let amountRange = 1...120
 
     var kind: ReminderKind = .afterDuration {
         didSet {
@@ -57,6 +58,23 @@ nonisolated struct ReminderRuleDraft: Equatable {
     var repeatSettings: ReminderRepeatSettings {
         ReminderRepeatSettings(count: repeatCount, untilToggled: repeatsUntilToggled,
                                intervalAmount: repeatIntervalAmount, intervalUnit: repeatIntervalUnit)
+    }
+
+    /// Некоректний час — замість речення підказка, що виправити.
+    var summarySentence: String {
+        guard isTimingValid else { return timingHint }
+        return switch kind {
+        case .afterDuration:
+            ReminderFormatting.summarySentence(condition: condition, amount: amount, unit: unit, repeats: repeats,
+                                               settings: repeatSettings)
+        case .atTime:
+            ReminderFormatting.summarySentence(condition: condition, hour: hour, minute: minute, weekdays: weekdays,
+                                               repeats: repeats, settings: repeatSettings)
+        }
+    }
+
+    private var timingHint: String {
+        kind == .atTime ? "Виберіть хоча б один день" : "Вкажіть число від \(Self.amountRange.lowerBound) до \(Self.amountRange.upperBound)"
     }
 
     /// Той самий текст, що згенерує планувальник.

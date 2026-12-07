@@ -1,6 +1,9 @@
 import Foundation
 
 nonisolated enum ReminderFormatting {
+    /// Нерозривний пробіл.
+    private static let nbsp = "\u{00A0}"
+
     static func title(icon: SwitchIcon, name: String) -> String {
         "\(icon.rawValue) \(name)"
     }
@@ -78,7 +81,8 @@ nonisolated enum ReminderFormatting {
                              settings: settings, space: " ")
     }
 
-    /// Нерозривні пробіли навколо «·» і між числом і словом: перенос не лишає крапку чи число в кінці рядка.
+    /// Нерозривні пробіли навколо «·» і між числом і словом («30 хв», «5 разів», «кожні 15 хв»): перенос
+    /// не лишає крапку чи число в кінці рядка. Після «Через» — звичайний пробіл.
     static func ruleSummaryForDisplay(condition: ReminderCondition, amount: Int, unit: ReminderUnit,
                                       repeats: Bool, repeatCount: Int = ReminderRepeatSettings.standard.count,
                                       repeatsUntilToggled: Bool = ReminderRepeatSettings.standard.untilToggled,
@@ -94,8 +98,8 @@ nonisolated enum ReminderFormatting {
     static func ruleSummaryForDisplay(condition: ReminderCondition, amount: Int, unit: ReminderUnit,
                                       repeats: Bool, settings: ReminderRepeatSettings) -> String {
         afterDurationSummary(condition: condition, amount: amount, unit: unit, repeats: repeats,
-                             settings: settings, space: "\u{00A0}")
-            .replacingOccurrences(of: " · ", with: "\u{00A0}·\u{00A0}")
+                             settings: settings, space: nbsp)
+            .replacingOccurrences(of: " · ", with: nbsp + "·" + nbsp)
     }
 
     static func ruleSummary(condition: ReminderCondition, hour: Int, minute: Int, weekdays: ReminderWeekdays,
@@ -134,34 +138,87 @@ nonisolated enum ReminderFormatting {
                                       weekdays: ReminderWeekdays, repeats: Bool,
                                       settings: ReminderRepeatSettings) -> String {
         atTimeSummary(condition: condition, hour: hour, minute: minute, weekdays: weekdays, repeats: repeats,
-                      settings: settings, space: "\u{00A0}")
-            .replacingOccurrences(of: " · ", with: "\u{00A0}·\u{00A0}")
+                      settings: settings, space: nbsp)
+            .replacingOccurrences(of: " · ", with: nbsp + "·" + nbsp)
     }
 
     /// Після «·» звичайний пробіл: інакше на найбільшому шрифті «коли увімкнено · 5 разів» — одне нерозривне
     /// слово, ширше за рядок, і iOS рве його де завгодно, зокрема між числом і словом.
     static func largeTextSummary(_ display: String) -> String {
-        display.replacingOccurrences(of: "\u{00A0}·\u{00A0}", with: "\u{00A0}· ")
+        display.replacingOccurrences(of: nbsp + "·" + nbsp, with: nbsp + "· ")
     }
 
     static func timesWord(_ count: Int) -> String {
         plural(count, one: "раз", few: "рази", many: "разів")
     }
 
+    /// Речення-підсумок угорі вікна правила. Некоректні повтори — без хвоста, але й без «один раз»:
+    /// повтор увімкнено, просто числа ще не дописано.
+    static func summarySentence(condition: ReminderCondition, amount: Int, unit: ReminderUnit, repeats: Bool,
+                                settings: ReminderRepeatSettings) -> String {
+        let when = switch condition {
+        case .on: ", якщо досі увімкнено"
+        case .off: ", якщо досі вимкнено"
+        case .always: " після останнього перемикання"
+        }
+        let start = repeats ? "Нагадаю через " : "Нагадаю один раз через "
+        return start + duration(amount: amount, unit: unit, space: nbsp) + when
+            + summaryTail(repeats: repeats, settings: settings) + "."
+    }
+
+    static func summarySentence(condition: ReminderCondition, hour: Int, minute: Int, weekdays: ReminderWeekdays,
+                                repeats: Bool, settings: ReminderRepeatSettings) -> String {
+        let preposition = hour == 11 ? "об" : "о"
+        let when = switch condition {
+        case .on: ", якщо увімкнено"
+        case .off: ", якщо вимкнено"
+        case .always: ""
+        }
+        return "Нагадаю " + preposition + nbsp + twoDigits(hour) + ":" + twoDigits(minute)
+            + days(weekdays, space: nbsp) + when + summaryTail(repeats: repeats, settings: settings) + "."
+    }
+
+    /// Значення в рядку «Налаштувати повтори».
+    static func repeatSettingsValue(_ settings: ReminderRepeatSettings) -> String {
+        settings.isValid ? repeatDescription(settings, space: nbsp) : "Перевірте числа"
+    }
+
+    static func repeatCountCaption(_ count: Int) -> String {
+        timesWord(count) + " після першого"
+    }
+
+    /// Для коректних повторів: числа — в одиниці інтервалу, без переходу хвилин у години.
+    static func repeatExplanation(_ settings: ReminderRepeatSettings) -> String {
+        if settings.untilToggled { return "Перемикання зупиняє повтори." }
+        let unit = settings.intervalUnit == .minutes ? "хв" : "год"
+        let moments = (1...max(settings.count, 1)).map { "\($0 * settings.intervalAmount)" }
+        let list = switch moments.count {
+        case 1: moments[0]
+        case 2...3: moments.dropLast().joined(separator: ", ") + " і " + moments[moments.count - 1]
+        default: "\(moments[0]), \(moments[1]), … \(moments[moments.count - 1])"
+        }
+        let when = "через " + list + nbsp + unit + " після першого нагадування."
+        return moments.count == 1
+            ? "Повтор прийде \(when) Перемикання зупиняє його."
+            : "Повтори прийдуть \(when) Перемикання зупиняє їх."
+    }
+
+    /// Те саме, що опис повторів у рядку правила, але від другої особи («поки не перемкнеш») і з «ще».
+    private static func summaryTail(repeats: Bool, settings: ReminderRepeatSettings) -> String {
+        guard repeats, settings.isValid else { return "" }
+        return ", а далі " + repeatDescription(settings, space: nbsp, countPrefix: "ще ", stopVerb: "перемкнеш")
+    }
+
     private static func afterDurationSummary(condition: ReminderCondition, amount: Int, unit: ReminderUnit,
                                              repeats: Bool, settings: ReminderRepeatSettings,
                                              space: String) -> String {
-        let duration = switch unit {
-        case .minutes: "\(amount) хв"
-        case .hours: "\(amount) год"
-        case .days: elapsed(days: amount)
-        }
         let when = switch condition {
         case .on: ", коли увімкнено"
         case .off: ", коли вимкнено"
         case .always: " без перемикань"
         }
-        return "Через \(duration)\(when)" + repeatSuffix(repeats: repeats, settings: settings, space: space)
+        return "Через " + duration(amount: amount, unit: unit, space: space) + when
+            + repeatSuffix(repeats: repeats, settings: settings, space: space)
     }
 
     private static func atTimeSummary(condition: ReminderCondition, hour: Int, minute: Int,
@@ -181,14 +238,32 @@ nonisolated enum ReminderFormatting {
     /// Невалідні повтори не показуються: планувальник їх не планує.
     private static func repeatSuffix(repeats: Bool, settings: ReminderRepeatSettings, space: String) -> String {
         guard repeats, settings.isValid else { return "" }
-        let interval = switch (settings.intervalAmount, settings.intervalUnit) {
+        return " · " + repeatDescription(settings, space: space)
+    }
+
+    private static func repeatDescription(_ settings: ReminderRepeatSettings, space: String,
+                                          countPrefix: String = "", stopVerb: String = "перемкну") -> String {
+        let interval = intervalDescription(settings, space: space)
+        if settings.untilToggled { return "\(interval), поки не \(stopVerb)" }
+        return countPrefix + "\(settings.count)" + space + timesWord(settings.count) + " " + interval
+    }
+
+    /// Число — як його ввели: хвилини й години без перерахунку, дні — з відмінюванням.
+    private static func duration(amount: Int, unit: ReminderUnit, space: String) -> String {
+        switch unit {
+        case .minutes: "\(amount)" + space + "хв"
+        case .hours: "\(amount)" + space + "год"
+        case .days: "\(amount)" + space + plural(amount, one: "день", few: "дні", many: "днів")
+        }
+    }
+
+    private static func intervalDescription(_ settings: ReminderRepeatSettings, space: String) -> String {
+        switch (settings.intervalAmount, settings.intervalUnit) {
         case (1, .minutes): "щохвилини"
         case (1, .hours): "щогодини"
         case (let amount, .minutes): "кожні" + space + "\(amount)" + space + "хв"
         case (let amount, .hours): "кожні" + space + "\(amount)" + space + "год"
         }
-        if settings.untilToggled { return " · \(interval), поки не перемкну" }
-        return " · \(settings.count)" + space + timesWord(settings.count) + " " + interval
     }
 
     private static let dayAbbreviations: [(ReminderWeekdays, String)] = [

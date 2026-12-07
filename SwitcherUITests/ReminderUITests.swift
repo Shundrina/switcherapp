@@ -17,8 +17,11 @@ final class ReminderUITests: XCTestCase {
     // MARK: - Нове правило
 
     /// «Додати нагадування» → вікно з типовими значеннями («Коли увімкнено», 30, хв, повтор увімкнено,
-    /// під ним «Скільки разів» — 2 і «Кожні» — 10 хв, приклад сповіщення), клавіатура сама не відкривається → «Зберегти» →
-    /// вікно закрилося, у розділі один рядок «Через 30 хв, коли увімкнено · 2 рази кожні 10 хв».
+    /// під ним рядок «Налаштувати повтори» — «2 рази кожні 10 хв»), унизу рядок «Сповіщення: <назва> ·
+    /// Увімкнено вже 30 хв» (під карткою «Повторювати»; підказки про «Перемкнути» немає), клавіатура сама
+    /// не відкривається → екран «Повтори»: «Скільки разів» — 2 і «Кожні» — 10 хв, клавіатура теж сама не
+    /// відкривається → назад → «Зберегти» → вікно закрилося, у розділі один рядок «Через 30 хв, коли
+    /// увімкнено · 2 рази кожні 10 хв».
     @MainActor
     func testNewReminderHasDefaultsAndAppearsAsRow() throws {
         let app = launchOnSwitchScreen()
@@ -30,20 +33,35 @@ final class ReminderUITests: XCTestCase {
         XCTAssertTrue(waitForValue("30", of: amountField(in: app)), "Число за замовчуванням не 30: \(amountField(in: app).value ?? "nil")")
         XCTAssertTrue(waitForSelected(unitOption("minutes", in: app)), "За замовчуванням не обрано хвилини")
         XCTAssertEqual(repeatToggle(in: app).value as? String, "1", "Повтор за замовчуванням вимкнено")
-        XCTAssertTrue(waitForSelected(app.buttons[AccessibilityID.reminderRepeatCountOption("count")]), "У «Скільки разів» не вибрано варіант з кількістю")
-        XCTAssertTrue(waitForValue("2", of: app.textFields[AccessibilityID.reminderRepeatCountField]), "Кількість повторів за замовчуванням не 2")
-        XCTAssertTrue(waitForValue("10", of: app.textFields[AccessibilityID.reminderRepeatIntervalField]), "Інтервал повторів за замовчуванням не 10")
-        XCTAssertTrue(waitForSelected(app.buttons[AccessibilityID.reminderRepeatIntervalUnitOption("minutes")]), "У «Кожні» не вибрано «хв»")
+        XCTAssertTrue(waitForRepeatSettingsValue("2 рази кожні 10 хв", in: app),
+                      "Рядок «Налаштувати повтори»: «\(app.reminderRepeatSettingsRow.plainLabelAndValue)»")
         XCTAssertFalse(app.staticTexts["Ще 2 рази, кожні 10 хв"].exists, "Лишився старий підпис під «Повторювати»")
-        let previewTitle = element(AccessibilityID.reminderPreviewTitle, in: app)
-        XCTAssertTrue(previewTitle.waitForExistence(timeout: uiTimeout), "Немає прикладу сповіщення")
-        XCTAssertTrue(previewTitle.label.hasPrefix("\u{2714}\u{FE0F}"), "Заголовок прикладу без значка ✔️: «\(previewTitle.label)»")
-        XCTAssertTrue(previewTitle.label.hasSuffix(" \(switchName)"), "Заголовок прикладу без назви: «\(previewTitle.label)»")
-        XCTAssertEqual(element(AccessibilityID.reminderPreviewBody, in: app).label, "Увімкнено вже 30 хв")
+        let preview = element(AccessibilityID.reminderNotificationPreview, in: app)
+        XCTAssertTrue(preview.waitForExistence(timeout: uiTimeout), "Немає рядка прикладу сповіщення")
+        XCTAssertTrue(
+            waitForNotificationPreview(switchName: switchName, body: "Увімкнено вже 30 хв", in: app),
+            "Рядок прикладу сповіщення: «\(notificationPreviewLabel(in: app))»"
+        )
+        XCTAssertGreaterThan(preview.frame.minY, repeatToggle(in: app).frame.minY, "Рядок прикладу сповіщення не під карткою «Повторювати»")
+        XCTAssertFalse(
+            app.staticTexts["Кнопка «Перемкнути» в сповіщенні перемикає, не відкриваючи застосунок."].exists,
+            "Лишилася підказка про «Перемкнути» — її прибрано до етапу 3"
+        )
         XCTAssertTrue(
             stays(app.keyboards.firstMatch, withoutBecoming: "exists == true", for: quietPeriod),
             "Клавіатура відкрилася сама — поле числа не має отримувати фокус автоматично"
         )
+
+        app.openReminderRepeatSettings()
+        XCTAssertTrue(waitForSelected(app.buttons[AccessibilityID.reminderRepeatCountOption("count")]), "У «Скільки разів» не вибрано варіант з кількістю")
+        XCTAssertTrue(waitForValue("2", of: app.textFields[AccessibilityID.reminderRepeatCountField]), "Кількість повторів за замовчуванням не 2")
+        XCTAssertTrue(waitForValue("10", of: app.textFields[AccessibilityID.reminderRepeatIntervalField]), "Інтервал повторів за замовчуванням не 10")
+        XCTAssertTrue(waitForSelected(app.buttons[AccessibilityID.reminderRepeatIntervalUnitOption("minutes")]), "У «Кожні» не вибрано «хв»")
+        XCTAssertTrue(
+            stays(app.keyboards.firstMatch, withoutBecoming: "exists == true", for: quietPeriod),
+            "На екрані «Повтори» клавіатура відкрилася сама — поля не мають отримувати фокус автоматично"
+        )
+        app.closeReminderRepeatSettings()
 
         saveEditor(in: app)
 
@@ -86,7 +104,10 @@ final class ReminderUITests: XCTestCase {
 
         select(unitOption("days", in: app), what: "дні")
         XCTAssertTrue(waitForValue("0", of: repeatToggle), "Після вибору днів повтор не вимкнувся")
-        XCTAssertEqual(element(AccessibilityID.reminderPreviewBody, in: app).label, "Увімкнено вже 30 днів")
+        XCTAssertTrue(
+            waitForNotificationPreview(switchName: switchName, body: "Увімкнено вже 30 днів", in: app),
+            "Рядок прикладу сповіщення: «\(notificationPreviewLabel(in: app))»"
+        )
         saveEditor(in: app)
 
         XCTAssertTrue(waitForRows(["Через 30 днів, коли увімкнено"], in: app), "Рядки: \(rowLabels(in: app))")
@@ -95,7 +116,7 @@ final class ReminderUITests: XCTestCase {
     // MARK: - Наявне правило
 
     /// Рядок → вікно з поточними значеннями → «Коли вимкнено», години, число 2 з числової клавіатури →
-    /// приклад «Вимкнено вже 2 год» → «Зберегти» → той самий єдиний рядок з новим текстом.
+    /// приклад «Сповіщення: … · Вимкнено вже 2 год» → «Зберегти» → той самий єдиний рядок з новим текстом.
     @MainActor
     func testEditingReminderUpdatesRow() throws {
         let app = launchOnSwitchScreen()
@@ -109,8 +130,8 @@ final class ReminderUITests: XCTestCase {
         select(unitOption("hours", in: app), what: "години")
         replaceAmount(with: "2", in: app)
         XCTAssertTrue(
-            waitForLabel("Вимкнено вже 2 год", of: element(AccessibilityID.reminderPreviewBody, in: app)),
-            "Приклад сповіщення не оновився: «\(element(AccessibilityID.reminderPreviewBody, in: app).label)»"
+            waitForNotificationPreview(switchName: switchName, body: "Вимкнено вже 2 год", in: app),
+            "Приклад сповіщення не оновився: «\(notificationPreviewLabel(in: app))»"
         )
         saveEditor(in: app)
 
@@ -130,6 +151,42 @@ final class ReminderUITests: XCTestCase {
         for letter in ["q", "a", "й", "ф"] {
             XCTAssertFalse(keyboard.keys[letter].exists, "Клавіатура не числова: є клавіша «\(letter)»")
         }
+    }
+
+    /// «Через» — від 1 до 120 (беклог, «Доповнення 2026-12-05»). Нове правило → у поле «Через» вводиться «1215»:
+    /// поле пускає три цифри — «121» → замість речення підказка «Вкажіть число від 1 до 120», «Зберегти» неактивна
+    /// і натискання на неї аркуша не закриває → «120» → речення «Нагадаю через 120 хв…», «Зберегти» активна →
+    /// «Зберегти» → рядок «Через 120 хв, коли увімкнено · 2 рази кожні 10 хв».
+    @MainActor
+    func testAmountAbove120ShowsHintAndBlocksSave() throws {
+        let app = launchOnSwitchScreen()
+        openNewReminderEditor(in: app)
+        let summary = element(AccessibilityID.reminderSummary, in: app)
+        let save = app.buttons[AccessibilityID.reminderEditorSaveButton]
+        let field = amountField(in: app)
+
+        tapAtTrailingEdge(field)
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: uiTimeout), "Клавіатура не відкрилася")
+        field.clearText()
+        field.typeText("1215")
+        XCTAssertTrue(waitForValue("121", of: field), "Поле «Через» має пускати рівно три цифри: «\(field.value ?? "nil")»")
+        XCTAssertTrue(waitForPlainLabel("Вкажіть число від 1 до 120", of: summary),
+                      "Речення з «Через» 121: «\(summary.exists ? summary.label : "немає елемента")»")
+        XCTAssertTrue(waitForCondition { !save.isEnabled }, "З «Через» 121 «Зберегти» активна")
+        save.tap()
+        XCTAssertTrue(stays(save, withoutBecoming: "exists == false", for: quietPeriod),
+                      "Неактивна «Зберегти» з «Через» 121 закрила вікно правила")
+
+        tapAtTrailingEdge(field)
+        field.clearText()
+        field.typeText("120")
+        XCTAssertTrue(waitForValue("120", of: field), "У полі «\(field.value ?? "nil")» замість «120»")
+        XCTAssertTrue(waitForPlainLabel("Нагадаю через 120 хв, якщо досі увімкнено, а далі ще 2 рази кожні 10 хв.", of: summary),
+                      "Речення з «Через» 120: «\(summary.exists ? summary.label : "немає елемента")»")
+        XCTAssertTrue(waitForCondition { save.isEnabled }, "З «Через» 120 «Зберегти» неактивна")
+        saveEditor(in: app)
+
+        XCTAssertTrue(waitForRows(["Через 120 хв, коли увімкнено · 2 рази кожні 10 хв"], in: app), "Рядки: \(rowLabels(in: app))")
     }
 
     /// Наявне правило: змінити умову й одиницю → «Скасувати» → рядок не змінився.
@@ -344,10 +401,14 @@ final class ReminderUITests: XCTestCase {
         )
     }
 
-    /// «Зберегти» вгорі аркуша — над клавіатурою, якщо вона відкрита.
+    /// «Зберегти» вгорі аркуша — над клавіатурою, якщо вона відкрита. Якщо аркуш прогорнули вниз (до рядка
+    /// «Налаштувати повтори»), спершу прокручує до неї.
     @MainActor
     private func saveEditor(in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
         let save = app.buttons[AccessibilityID.reminderEditorSaveButton]
+        if !save.isHittable {
+            app.revealInReminderSheet(save, file: file, line: line)
+        }
         XCTAssertTrue(save.isEnabled, "«Зберегти» недоступна", file: file, line: line)
         save.tap()
         XCTAssertTrue(save.waitForNonExistence(timeout: uiTimeout), "Вікно правила не закрилося після «Зберегти»", file: file, line: line)
