@@ -11,6 +11,7 @@ struct ContentView: View {
     @State private var deletionTitle = ""
     @Environment(\.now) private var now
     @Environment(ReminderService.self) private var reminders: ReminderService?
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     private var onCount: Int {
         items.filter(\.isOn).count
@@ -56,38 +57,65 @@ struct ContentView: View {
         )
     }
 
+    /// На великих розмірах шрифту «Увімкнено N з M» — під рядком із «+»: «+» вирівняний по низу, і з цим
+    /// написом у кілька рядків опинився б нижче за заголовок.
     private var header: some View {
-        HStack(alignment: .bottom) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(now.formatted(.dateTime.weekday(.wide).day().month(.wide).locale(SwitchFormatting.locale)))
-                    .capsStyle()
-                Text("Перемикачі")
-                    .font(.largeTitle.bold())
-                    .foregroundStyle(Theme.ink)
-                if !items.isEmpty {
-                    Text("Увімкнено \(onCount) з \(items.count)")
-                        .font(.subheadline.weight(.medium))
-                        .foregroundStyle(Theme.muted)
-                        .contentTransition(.numericText())
-                        .animation(.default, value: onCount)
+        let countBelowTitleRow = typeSize.isAccessibilitySize
+        return VStack(alignment: .leading, spacing: 4) {
+            HStack(alignment: .bottom, spacing: 0) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(now.formatted(.dateTime.weekday(.wide).day().month(.wide).locale(SwitchFormatting.locale)))
+                        .wrapsWholeWords()
+                        .capsStyle()
+                        .accessibilityIdentifier("mainDate")
+                    // Межа — найбільший розмір, при якому слово, проміжок і кружечок «+» уміщаються в один
+                    // рядок на найвужчому iPhone (375 pt) з полями по 20 pt.
+                    Text("Перемикачі")
+                        .font(.largeTitle.bold())
+                        .foregroundStyle(Theme.ink)
+                        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
+                        .accessibilityIdentifier("mainTitle")
+                    if !countBelowTitleRow {
+                        onCountText
+                    }
                 }
+                Spacer(minLength: 8)
+                Button {
+                    isAddingSwitch = true
+                } label: {
+                    Image(systemName: "plus")
+                        .font(.title3.weight(.semibold))
+                        .foregroundStyle(Theme.background)
+                        .frame(width: 44, height: 44)
+                        .background(Theme.ink, in: Circle())
+                }
+                .dynamicTypeSize(...DynamicTypeSize.accessibility2)
+                .accessibilityShowsLargeContentViewer()
+                .accessibilityLabel("Додати перемикач")
+                .accessibilityIdentifier("addSwitchButton")
             }
-            Spacer()
-            Button {
-                isAddingSwitch = true
-            } label: {
-                Image(systemName: "plus")
-                    .font(.title3.weight(.semibold))
-                    .foregroundStyle(Theme.background)
-                    .frame(width: 44, height: 44)
-                    .background(Theme.ink, in: Circle())
+            if countBelowTitleRow {
+                onCountText
             }
-            .accessibilityLabel("Додати перемикач")
-            .accessibilityIdentifier("addSwitchButton")
         }
         .padding(.horizontal, 20)
         .padding(.top, 16)
         .padding(.bottom, 16)
+        // Список під шапкою забирає всю висоту й на великих розмірах шрифту стискав би шапку — дата обрізалася.
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    /// «N з M» — через нерозривні пробіли, щоб на великих розмірах шрифту не розривалося «з / 10».
+    @ViewBuilder
+    private var onCountText: some View {
+        if !items.isEmpty {
+            Text("Увімкнено \(onCount)\u{00A0}з\u{00A0}\(items.count)")
+                .accessibilityLabel("Увімкнено \(onCount) з \(items.count)")
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(Theme.muted)
+                .contentTransition(.numericText())
+                .animation(.default, value: onCount)
+        }
     }
 
     private var list: some View {
@@ -111,34 +139,51 @@ struct ContentView: View {
         }
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
+        // На iPhone без смужки «додому» (SE) остання картка інакше впиралася б у низ екрана.
+        .contentMargins(.bottom, 24, for: .scrollContent)
     }
 
+    /// Прокручується, коли на великих розмірах шрифту не вміщається на екран; інакше стоїть посередині,
+    /// як без прокрутки. Бокові поля на великих розмірах вужчі — щоб «перемикач» уміщався в кнопку цілим словом.
     private var emptyState: some View {
-        VStack(spacing: 28) {
-            EmptyStateToggle()
-            VStack(spacing: 8) {
-                Text("Поки що жодного перемикача")
-                    .font(.title2.bold())
-                    .foregroundStyle(Theme.ink)
-                Text("Додайте перший — наприклад, «Полила квіти» чи «Двері зачинені». Застосунок запам'ятає, коли ви його перемкнули.")
-                    .font(.subheadline)
-                    .foregroundStyle(Theme.muted)
+        GeometryReader { geometry in
+            ScrollView {
+                VStack(spacing: 28) {
+                    EmptyStateToggle()
+                    VStack(spacing: 8) {
+                        Text("Поки що жодного перемикача")
+                            .font(.title2.bold())
+                            .wrapsWholeWords()
+                            .foregroundStyle(Theme.ink)
+                            .accessibilityIdentifier("emptyStateTitle")
+                        Text("Додайте перший — наприклад, «Полила квіти» чи «Двері зачинені». Застосунок запам'ятає, коли ви його перемкнули.")
+                            .font(.subheadline)
+                            .wrapsWholeWords()
+                            .foregroundStyle(Theme.muted)
+                            .accessibilityIdentifier("emptyStateMessage")
+                    }
+                    .multilineTextAlignment(.center)
+                    Button {
+                        isAddingSwitch = true
+                    } label: {
+                        Text("Додати перемикач")
+                            .font(.headline)
+                            .wrapsWholeWords()
+                            .multilineTextAlignment(.center)
+                            .foregroundStyle(Theme.background)
+                            .padding(.horizontal, 28)
+                            .padding(.vertical, 14)
+                            .frame(minHeight: 52)
+                            .background(Theme.ink, in: Capsule())
+                    }
+                    .accessibilityIdentifier("emptyStateAddButton")
+                }
+                .padding(.horizontal, typeSize.isAccessibilitySize ? 20 : 36)
+                .padding(.bottom, 80)
+                .frame(maxWidth: .infinity, minHeight: geometry.size.height)
             }
-            .multilineTextAlignment(.center)
-            Button {
-                isAddingSwitch = true
-            } label: {
-                Text("Додати перемикач")
-                    .font(.headline)
-                    .foregroundStyle(Theme.background)
-                    .padding(.horizontal, 28)
-                    .frame(height: 52)
-                    .background(Theme.ink, in: Capsule())
-            }
+            .scrollBounceBehavior(.basedOnSize)
         }
-        .padding(.horizontal, 36)
-        .padding(.bottom, 80)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 
@@ -147,30 +192,73 @@ private struct SwitchRow: View {
     let onOpen: () -> Void
     @Environment(\.now) private var now
     @Environment(ReminderService.self) private var reminders: ReminderService?
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        HStack(spacing: 14) {
+        Group {
+            if typeSize.isAccessibilitySize {
+                largeTextLayout
+            } else {
+                HStack(spacing: 14) {
+                    Button(action: onOpen) {
+                        SwitchCardLabel(name: item.name, status: item.statusText(now: now), icon: item.icon, isOn: item.isOn)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityHint("Відкрити історію")
+                    .accessibilityIdentifier("switchRowOpenButton")
+
+                    toggle
+                }
+            }
+        }
+        .padding(16)
+        // Колір розливається від перемикача: на великих розмірах шрифту він угорі праворуч.
+        .switchCard(isOn: item.isOn, tone: item.tone,
+                    origin: typeSize.isAccessibilitySize ? UnitPoint(x: 0.88, y: 0.15) : UnitPoint(x: 0.88, y: 0.5))
+    }
+
+    /// На великих розмірах шрифту поруч зі значком і перемикачем для назви й стану лишається замало місця:
+    /// значок і перемикач — угорі, назва й стан — під ними на всю ширину картки. Значок теж відкриває історію,
+    /// а для VoiceOver його назва — у мітці кнопки з текстом; VoiceOver, як і на звичайному шрифті, читає
+    /// спершу кнопку, потім перемикач.
+    private var largeTextLayout: some View {
+        let status = item.statusText(now: now)
+        return VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 14) {
+                Button(action: onOpen) {
+                    IconBubble(icon: item.icon, isOn: item.isOn)
+                }
+                .buttonStyle(.plain)
+                .accessibilityHidden(true)
+                Spacer(minLength: 0)
+                toggle
+            }
             Button(action: onOpen) {
-                SwitchCardLabel(name: item.name, status: item.statusText(now: now), icon: item.icon, isOn: item.isOn)
+                SwitchCardText(name: item.name, status: status, isOn: item.isOn)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .accessibilityLabel("\(item.icon.title), \(item.name), \(status)")
             .accessibilityHint("Відкрити історію")
             .accessibilityIdentifier("switchRowOpenButton")
-
-            Toggle(item.name, isOn: Binding(
-                get: { item.isOn },
-                set: { isOn in
-                    item.setOn(isOn)
-                    Task { await reminders?.didToggle(item) }
-                }
-            ))
-            .labelsHidden()
-            .toggleStyle(LampToggleStyle())
-            .accessibilityIdentifier("switchRowToggle")
+            .accessibilitySortPriority(1)
         }
-        .padding(16)
-        .switchCard(isOn: item.isOn, tone: item.tone)
+        .accessibilityElement(children: .contain)
+    }
+
+    private var toggle: some View {
+        Toggle(item.name, isOn: Binding(
+            get: { item.isOn },
+            set: { isOn in
+                item.setOn(isOn)
+                Task { await reminders?.didToggle(item) }
+            }
+        ))
+        .labelsHidden()
+        .toggleStyle(LampToggleStyle())
+        .accessibilityIdentifier("switchRowToggle")
     }
 }
 

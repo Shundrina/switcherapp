@@ -320,6 +320,7 @@ struct SwitchHistoryView: View {
             ForEach(days) { day in
                 VStack(alignment: .leading, spacing: 8) {
                     Text(SwitchFormatting.dayTitle(day.date, now: now))
+                        .wrapsWholeWords()
                         .capsStyle()
                         .padding(.horizontal, 4)
                     VStack(spacing: 0) {
@@ -357,26 +358,56 @@ private struct EventRow: View {
     let event: SwitchEvent
     let time: String
     let tone: SwitchTone
+    @Environment(\.dynamicTypeSize) private var typeSize
 
+    /// На великих розмірах шрифту слово й час в один рядок не вміщаються — час іде під словом.
     var body: some View {
-        HStack(spacing: 12) {
-            Circle()
-                .fill(event.isOn ? tone.color : Theme.surface)
-                .overlay(Circle().strokeBorder(event.isOn ? Theme.ink : Theme.track, lineWidth: 2))
-                .frame(width: 14, height: 14)
-                .accessibilityHidden(true)
-            Text(event.isOn ? "Увімкнено" : "Вимкнено")
-                .font(.body.weight(.medium))
-                .foregroundStyle(Theme.ink)
-            Spacer()
-            Text(time)
-                .font(.subheadline.weight(.medium))
-                .monospacedDigit()
-                .foregroundStyle(Theme.muted)
+        Group {
+            if typeSize.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(spacing: 12) {
+                        marker
+                        stateText
+                    }
+                    timeText
+                        .padding(.leading, 26)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.vertical, 12)
+            } else {
+                HStack(spacing: 12) {
+                    marker
+                    stateText
+                    Spacer()
+                    timeText
+                }
+            }
         }
         .padding(.horizontal, 16)
         .frame(minHeight: 52)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("historyEvent")
+    }
+
+    private var marker: some View {
+        Circle()
+            .fill(event.isOn ? tone.color : Theme.surface)
+            .overlay(Circle().strokeBorder(event.isOn ? Theme.ink : Theme.track, lineWidth: 2))
+            .frame(width: 14, height: 14)
+            .accessibilityHidden(true)
+    }
+
+    private var stateText: some View {
+        Text(event.isOn ? "Увімкнено" : "Вимкнено")
+            .font(.body.weight(.medium))
+            .wrapsWholeWords()
+            .foregroundStyle(Theme.ink)
+    }
+
+    private var timeText: some View {
+        Text(time)
+            .font(.subheadline.weight(.medium))
+            .monospacedDigit()
+            .foregroundStyle(Theme.muted)
     }
 }

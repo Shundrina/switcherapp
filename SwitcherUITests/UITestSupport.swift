@@ -25,6 +25,17 @@ enum AccessibilityID {
     /// Картинка-перемикач у порожньому стані списку (поки немає жодного перемикача): справжній перемикач
     /// (`value` "1"/"0"), стан у UserDefaults, нічого не додає й не пише в історію.
     static let emptyStateToggle = "emptyStateToggle"
+    /// Заголовок «Перемикачі» вгорі головного екрана (і порожнього, і зі списком) — напис (`staticText`).
+    static let mainTitle = "mainTitle"
+    /// «Поки що жодного перемикача» в порожньому стані — напис.
+    static let emptyStateTitle = "emptyStateTitle"
+    /// Опис під ним («Додайте перший — наприклад, …») — напис.
+    static let emptyStateMessage = "emptyStateMessage"
+    /// Кнопка-пігулка «Додати перемикач» у порожньому стані (не «+» у заголовку, хоча мітка та сама);
+    /// рамка кнопки — сама пігулка.
+    static let emptyStateAddButton = "emptyStateAddButton"
+    /// Дата над заголовком («СЕРЕДА, 9 ГРУДНЯ») — напис (`staticText`), і на порожньому екрані, і над списком.
+    static let mainDate = "mainDate"
     // Додавання (AddSwitchView)
     static let addSwitchNameField = "addSwitchNameField"
     static let addSwitchNameCounter = "addSwitchNameCounter"
@@ -505,6 +516,74 @@ extension XCUIElement {
 }
 
 extension XCTestCase {
+    /// Чекає, поки рамка елемента перестане рухатися (аркуш догорнувся, перехід, прокрутка чи анімація скінчилися).
+    @MainActor
+    func settle(_ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertTrue(element.waitForExistence(timeout: uiTimeout), "Немає елемента «\(element.identifier)»", file: file, line: line)
+        var previous = CGRect.null
+        let settled = waitForCondition {
+            let frame = element.frame
+            defer { previous = frame }
+            return frame == previous
+        }
+        XCTAssertTrue(settled, "Екран не зупинився", file: file, line: line)
+    }
+
+    /// Прокручує екран, доки елемент не стане видно повністю — між `top` (низ шапки чи панелі навігації) і низом
+    /// вікна без 40 pt смужки «додому» (вона лягає на вміст). Жест — по правому полю екрана (8 pt від краю), поза картками, кнопками й рядками списку, і в межах
+    /// прокручуваної частини: від `top` до низу вікна без 40 pt смужки «додому» (нерухома шапка над списком на
+    /// найбільшому шрифті займає пів екрана, і жест по ній нічого не прокручує).
+    @MainActor
+    func reveal(_ element: XCUIElement, below top: CGFloat, in app: XCUIApplication,
+                file: StaticString = #filePath, line: UInt = #line) {
+        let window = app.windows.element(boundBy: 0)
+        let screen = window.frame
+        let x = screen.maxX - 8
+        let areaHeight = max(screen.maxY - 40 - top, 40)
+        let upper = window.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: x, dy: top + areaHeight * 0.25))
+        let lower = window.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: x, dy: top + areaHeight * 0.75))
+        let bottom = screen.maxY - 40
+        settle(element, file: file, line: line)
+        for _ in 0..<16 {
+            let frame = element.frame
+            if frame.minY >= top, frame.maxY <= bottom { break }
+            if frame.maxY > bottom {
+                lower.press(forDuration: 0.05, thenDragTo: upper, withVelocity: .default, thenHoldForDuration: 0.05)
+            } else {
+                upper.press(forDuration: 0.05, thenDragTo: lower, withVelocity: .default, thenHoldForDuration: 0.05)
+            }
+            settle(element, file: file, line: line)
+        }
+        XCTAssertTrue(element.frame.minY >= top && element.frame.maxY <= bottom,
+                      "Не вдалося показати повністю «\(element.label)»: \(element.frame), видно від \(top) до \(bottom)",
+                      file: file, line: line)
+    }
+
+    /// Екран додавання: назва → «Готово» на клавіатурі → колір `tone` (`SwitchTone.rawValue`) → «Додати» → рядок
+    /// у списку. Колір вибирається явно, щоб тест не залежав від кольору за замовчуванням.
+    @MainActor
+    func addSwitch(named name: String, tone: String, in app: XCUIApplication,
+                   file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertTrue(app.addSwitchButton.waitForExistence(timeout: uiTimeout), "Немає кнопки додавання в списку", file: file, line: line)
+        app.addSwitchButton.tapAfterSystemBanner(file: file, line: line)
+        let field = app.addSwitchNameField
+        XCTAssertTrue(field.waitForExistence(timeout: uiTimeout), "Немає поля назви на екрані додавання", file: file, line: line)
+        XCTAssertTrue(waitUntilHittable(app.buttons[AccessibilityID.addSwitchSaveButton]), "Екран додавання не показано повністю", file: file, line: line)
+        field.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: uiTimeout), "Клавіатура не відкрилася", file: file, line: line)
+        field.typeText(name)
+        field.typeText("\n")
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: uiTimeout), "Клавіатура не сховалася", file: file, line: line)
+
+        let option = app.buttons[AccessibilityID.toneOption(tone)]
+        XCTAssertTrue(waitUntilHittable(option), "Не видно кольору \(tone)", file: file, line: line)
+        option.tap()
+        XCTAssertTrue(waitForSelected(option), "Натискання не обрало колір \(tone)", file: file, line: line)
+
+        app.buttons[AccessibilityID.addSwitchSaveButton].tap()
+        XCTAssertTrue(app.row(named: name).waitForExistence(timeout: uiTimeout), "Рядок «\(name)» не з'явився в списку", file: file, line: line)
+    }
+
     /// Чекає, поки елемент стане доступним для натискання (наприклад, сторінка онбордингу догорнулася).
     @MainActor
     func waitUntilHittable(_ element: XCUIElement, timeout: TimeInterval = uiTimeout) -> Bool {

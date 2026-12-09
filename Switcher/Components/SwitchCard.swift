@@ -45,16 +45,30 @@ struct SwitchCardLabel: View {
     var body: some View {
         HStack(spacing: 14) {
             IconBubble(icon: icon, isOn: isOn)
-            VStack(alignment: .leading, spacing: 3) {
-                Text(name)
-                    .font(.headline)
-                    .foregroundStyle(isOn ? Theme.onTone : Theme.ink)
-                Text(status)
-                    .font(.footnote.weight(.medium))
-                    .monospacedDigit()
-                    .foregroundStyle(isOn ? Theme.onTone.opacity(0.8) : Theme.muted)
-            }
+            SwitchCardText(name: name, status: status, isOn: isOn)
             Spacer(minLength: 0)
+        }
+        .animation(.easeInOut(duration: 0.3), value: isOn)
+    }
+}
+
+/// Назва й стан перемикача на картці.
+struct SwitchCardText: View {
+    let name: String
+    let status: String
+    let isOn: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(name)
+                .font(.headline)
+                .wrapsWholeWords()
+                .foregroundStyle(isOn ? Theme.onTone : Theme.ink)
+            Text(status)
+                .font(.footnote.weight(.medium))
+                .monospacedDigit()
+                .wrapsWholeWords()
+                .foregroundStyle(isOn ? Theme.onTone.opacity(0.8) : Theme.muted)
         }
         .animation(.easeInOut(duration: 0.3), value: isOn)
     }

@@ -11,9 +11,6 @@ final class ReminderEditorAppearanceUITests: XCTestCase {
     /// Кольори перемикача (`SwitchTone.rawValue`) у порядку вибору на екрані додавання.
     private let tones = ["amber", "coral", "mint", "sky", "lilac", "pink"]
 
-    /// Найбільший розмір шрифту: системний аргумент UIKit, діє лише на процес застосунку.
-    private let largestFontArguments = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
-
     override func setUpWithError() throws {
         continueAfterFailure = false
     }
@@ -100,7 +97,7 @@ final class ReminderEditorAppearanceUITests: XCTestCase {
     @MainActor
     private func shootLargestFont(appearance: XCUIDevice.Appearance, theme: String) throws {
         useAppearance(appearance)
-        let app = XCUIApplication.launchedForTesting(arguments: largestFontArguments)
+        let app = XCUIApplication.launchedForTesting(arguments: largestFontLaunchArguments)
         let name = "Газ горить"
         app.addSwitch(named: name)
         app.openSwitch(named: name)
@@ -238,44 +235,7 @@ final class ReminderEditorAppearanceUITests: XCTestCase {
         add(attachment)
     }
 
-    /// Чекає, поки рамка елемента перестане рухатися (аркуш догорнувся, перехід чи прокрутка скінчилися).
-    @MainActor
-    private func settle(_ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
-        XCTAssertTrue(element.waitForExistence(timeout: uiTimeout), "Немає елемента для знімка", file: file, line: line)
-        var previous = CGRect.null
-        let settled = waitForCondition {
-            let frame = element.frame
-            defer { previous = frame }
-            return frame == previous
-        }
-        XCTAssertTrue(settled, "Екран не зупинився перед знімком", file: file, line: line)
-    }
-
     // MARK: - Кроки
-
-    /// Екран додавання: назва → «Готово» на клавіатурі → колір `tone` → «Додати» → рядок у списку.
-    @MainActor
-    private func addSwitch(named name: String, tone: String, in app: XCUIApplication,
-                           file: StaticString = #filePath, line: UInt = #line) {
-        XCTAssertTrue(app.addSwitchButton.waitForExistence(timeout: uiTimeout), "Немає кнопки додавання в списку", file: file, line: line)
-        app.addSwitchButton.tapAfterSystemBanner(file: file, line: line)
-        let field = app.addSwitchNameField
-        XCTAssertTrue(field.waitForExistence(timeout: uiTimeout), "Немає поля назви на екрані додавання", file: file, line: line)
-        XCTAssertTrue(waitUntilHittable(app.buttons[AccessibilityID.addSwitchSaveButton]), "Екран додавання не показано повністю", file: file, line: line)
-        field.tap()
-        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: uiTimeout), "Клавіатура не відкрилася", file: file, line: line)
-        field.typeText(name)
-        field.typeText("\n")
-        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: uiTimeout), "Клавіатура не сховалася", file: file, line: line)
-
-        let option = app.buttons[AccessibilityID.toneOption(tone)]
-        XCTAssertTrue(waitUntilHittable(option), "Не видно кольору \(tone)", file: file, line: line)
-        option.tap()
-        XCTAssertTrue(waitForSelected(option), "Натискання не обрало колір \(tone)", file: file, line: line)
-
-        app.buttons[AccessibilityID.addSwitchSaveButton].tap()
-        XCTAssertTrue(app.row(named: name).waitForExistence(timeout: uiTimeout), "Рядок «\(name)» не з'явився в списку", file: file, line: line)
-    }
 
     @MainActor
     private func openNewReminderEditor(in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
