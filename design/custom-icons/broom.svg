@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200">
+  <!--
+    Віник, начерк c: мітла нахилена, як під час підмітання, і три порошинки перед щетиною.
+    Нахил і пил відрізняють її від пензля й смолоскипа. Лінія 10,5; габарит ≈ 118 × 120 px.
+  -->
+  <g transform="translate(30 -10) rotate(30 100 98)" fill="none" stroke="#000" stroke-width="10.5" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M100 92 V50"/>
+    <path d="M84 92 H116 L138.5 146 H61.5 Z"/>
+    <path d="M78.17 106 H121.83"/>
+    <path d="M91 117 L88 130 M109 117 L112 130"/>
+  </g>
+  <circle cx="58" cy="140" r="7" fill="#000"/>
+  <circle cx="78" cy="151" r="6" fill="#000"/>
+  <circle cx="46" cy="124" r="5" fill="#000"/>
+</svg>
