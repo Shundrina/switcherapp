@@ -177,7 +177,7 @@ struct ReminderEditorView: View {
     private func summaryCard(identifier: String) -> some View {
         HStack(alignment: .top, spacing: 12) {
             if !typeSize.isAccessibilitySize {
-                IconBubble(icon: item.icon, isOn: true, size: 40)
+                IconBubble(icon: item.icon, tone: item.tone, isOn: true, size: 40)
                     .accessibilityHidden(true)
             }
             Text(draft.summarySentence)
@@ -435,7 +435,7 @@ struct ReminderEditorView: View {
     /// Заголовок і текст — як у справжньому сповіщенні; для «у певний час» текст за поточним станом
     /// перемикача. З некоректним часом рядка немає: підказку показує речення-підсумок.
     private var preview: some View {
-        Text("Сповіщення: " + ReminderFormatting.title(icon: item.icon, name: item.name) + " · "
+        Text("Сповіщення: " + ReminderFormatting.title(name: item.name) + " · "
              + draft.previewBody(isOn: item.isOn))
             .wrapsWholeWords()
             .font(.footnote)

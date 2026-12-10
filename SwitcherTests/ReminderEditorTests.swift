@@ -64,8 +64,11 @@ struct ReminderPreviewBodyTests {
         #expect(ReminderFormatting.previewBody(condition: condition, amount: amount, unit: unit) == expected)
     }
 
-    @Test func previewTitleIsIconAndName() {
-        #expect(ReminderFormatting.title(icon: SwitchIcon(rawValue: "🔥")!, name: "Газ горить") == "🔥 Газ горить")
+    /// Заголовок сповіщення (і рядок «Сповіщення: …» у вікні правила) — лише назва перемикача, без значка
+    /// (рішення 2026-12-09: значок застосунку й так стоїть ліворуч у сповіщенні).
+    @Test(arguments: ["Газ горить", "Полила квіти", "Ліки 💊"])
+    func previewTitleIsNameOnly(name: String) {
+        #expect(ReminderFormatting.title(name: name) == name)
     }
 }
 

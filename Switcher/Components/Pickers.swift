@@ -46,8 +46,7 @@ struct IconPicker: View {
                     selection = icon
                 } label: {
                     IconCell(isSelected: isSelected, tone: tone, height: 56) {
-                        Text(icon.rawValue)
-                            .font(.system(size: 28))
+                        SwitchIconImage(icon: icon, size: 25)
                     }
                 }
                 .buttonStyle(.plain)
@@ -70,8 +69,7 @@ struct IconPicker: View {
         } label: {
             IconCell(isSelected: shown != nil, tone: tone, height: 56) {
                 if let shown {
-                    Text(shown.rawValue)
-                        .font(.system(size: 28))
+                    SwitchIconImage(icon: shown, size: 25)
                 } else {
                     Image(systemName: "ellipsis")
                         .font(.title3.weight(.semibold))
@@ -137,8 +135,7 @@ struct AllIconsView: View {
             dismiss()
         } label: {
             IconCell(isSelected: isSelected, tone: tone, height: 52) {
-                Text(icon.rawValue)
-                    .font(.system(size: 28))
+                SwitchIconImage(icon: icon, size: 23)
             }
         }
         .buttonStyle(.plain)
@@ -148,7 +145,7 @@ struct AllIconsView: View {
     }
 }
 
-/// Вибір видно з тла й рамки: емодзі кольором не перефарбовуються.
+/// Значок у кольорі перемикача (`SwitchTone.iconCellColors`); вибір видно ще й з тла й рамки.
 private struct IconCell<Content: View>: View {
     let isSelected: Bool
     let tone: SwitchTone
@@ -157,10 +154,12 @@ private struct IconCell<Content: View>: View {
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: 18, style: .continuous)
+        let colors = tone.iconCellColors(isSelected: isSelected)
         content
+            .foregroundStyle(colors.symbol)
             .frame(maxWidth: .infinity)
             .frame(height: height)
-            .background(isSelected ? tone.color : Theme.surface, in: shape)
+            .background(colors.background, in: shape)
             .overlay(shape.strokeBorder(Theme.ink, lineWidth: 2).opacity(isSelected ? 1 : 0))
             .animation(.easeInOut(duration: 0.2), value: isSelected)
     }

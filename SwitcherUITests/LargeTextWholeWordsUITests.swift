@@ -141,7 +141,7 @@ final class LargeTextWholeWordsUITests: XCTestCase {
         expectWholeWordsOnScreenshot(bitmap, words: words, what: "\(what) «\(text)»", file: file, line: line)
     }
 
-    /// Два перемикачі (значок 🔥 — кольоровий, тож не плутається з текстом; колір бурштиновий): «Газ на кухні»
+    /// Два перемикачі (значок «Вогонь» — кольоровий, темний відтінок бурштину, тож не плутається з текстом; колір бурштиновий): «Газ на кухні»
     /// ніколи не перемикали («Ще не перемикали»), «Двері зачинені» увімкнено («Увімкнено сьогодні о …»). У кожному
     /// рядку списку назва (`.headline`) і стан (`.footnote.weight(.medium)`, цифри однакової ширини) — цілими словами.
     @MainActor
@@ -153,7 +153,7 @@ final class LargeTextWholeWordsUITests: XCTestCase {
         for name in [never, on] {
             app.addSwitch(named: name, file: file, line: line)
             app.openSwitch(named: name, file: file, line: line)
-            selectIcon("🔥", onSwitchScreenOf: app, file: file, line: line)
+            selectIcon("flame", onSwitchScreenOf: app, file: file, line: line)
             selectTone("amber", onSwitchScreenOf: app, file: file, line: line)
             app.goBackToList(file: file, line: line)
         }

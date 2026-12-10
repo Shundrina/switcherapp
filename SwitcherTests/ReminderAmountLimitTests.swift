@@ -77,7 +77,7 @@ struct ReminderLegacyAmountPlannerTests {
     /// Увімкнений перемикач із правилом «Завжди» на `amount` `unit` з повтором за замовчуванням (2 рази кожні 10 хв);
     /// правило змінено давно, тож «запізніле правило» не діє.
     private func gas(withRule amount: Int, _ unit: ReminderUnit) -> SwitchItem {
-        let item = SwitchItem(name: "Газ горить", icon: SwitchIcon(rawValue: "🔥")!, createdAt: createdAt)
+        let item = SwitchItem(name: "Газ горить", icon: SwitchIcon(rawValue: "flame")!, createdAt: createdAt)
         context.insert(item)
         item.setOn(true, at: toggledAt)
         let rule = ReminderRule(condition: .always, amount: amount, unit: unit, repeats: true, editedAt: createdAt)

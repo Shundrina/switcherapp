@@ -21,17 +21,36 @@ struct FloodBackground: View {
     }
 }
 
+/// Символ значка розміром `size` з урахуванням оптичного вирівнювання; колір — від `foregroundStyle`.
+/// Для VoiceOver схований: назву значка дає кнопка чи кружечок довкола. Інакше SwiftUI сам читає назву
+/// символу, а `checkmark` ще й позначає кнопку вибраною.
+struct SwitchIconImage: View {
+    let icon: SwitchIcon
+    let size: CGFloat
+
+    var body: some View {
+        icon.image
+            .font(.system(size: size * icon.opticalScale))
+            .accessibilityHidden(true)
+    }
+}
+
+/// Значок у кольорі перемикача на кружечку (`SwitchTone.iconColors`).
 struct IconBubble: View {
     let icon: SwitchIcon
+    let tone: SwitchTone
     let isOn: Bool
     var size: CGFloat = 48
 
     var body: some View {
-        Text(icon.rawValue)
-            .font(.system(size: size * 0.5))
+        let colors = tone.iconColors(isOn: isOn)
+        SwitchIconImage(icon: icon, size: size * 0.46)
+            .foregroundStyle(colors.symbol)
             .frame(width: size, height: size)
-            .background(isOn ? Theme.bubbleOnTone : Theme.bubble, in: Circle())
+            .background(colors.background, in: Circle())
             .animation(.easeInOut(duration: 0.3), value: isOn)
+            .animation(.easeInOut(duration: 0.2), value: tone)
+            .accessibilityElement(children: .ignore)
             .accessibilityLabel(icon.title)
     }
 }
@@ -40,11 +59,12 @@ struct SwitchCardLabel: View {
     let name: String
     let status: String
     let icon: SwitchIcon
+    let tone: SwitchTone
     let isOn: Bool
 
     var body: some View {
         HStack(spacing: 14) {
-            IconBubble(icon: icon, isOn: isOn)
+            IconBubble(icon: icon, tone: tone, isOn: isOn)
             SwitchCardText(name: name, status: status, isOn: isOn)
             Spacer(minLength: 0)
         }

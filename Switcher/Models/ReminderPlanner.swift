@@ -50,7 +50,6 @@ nonisolated struct ReminderRuleSnapshot: Equatable, Sendable {
 nonisolated struct ReminderSwitchSnapshot: Equatable, Sendable {
     let id: UUID
     let name: String
-    let icon: SwitchIcon
     let isOn: Bool
     let createdAt: Date
     let lastToggledAt: Date?
@@ -60,7 +59,7 @@ nonisolated struct ReminderSwitchSnapshot: Equatable, Sendable {
 extension ReminderSwitchSnapshot {
     init(_ item: SwitchItem) {
         self.init(
-            id: item.uuid, name: item.name, icon: item.icon, isOn: item.isOn,
+            id: item.uuid, name: item.name, isOn: item.isOn,
             createdAt: item.createdAt, lastToggledAt: item.lastToggledAt,
             // Видалене, але ще не збережене правило може лишатися в `rules` — його не плануємо.
             rules: (item.rules ?? []).filter { !$0.isDeleted }.map { rule in
@@ -184,7 +183,7 @@ nonisolated enum ReminderPlanner {
         let isLate = dueDate <= rule.editedAt
         let firstDate = isLate ? rule.editedAt.addingTimeInterval(lateDelay) : dueDate
 
-        let title = ReminderFormatting.title(icon: item.icon, name: item.name)
+        let title = ReminderFormatting.title(name: item.name)
         let payload = ReminderPayload(switchID: item.id, wasOn: item.isOn)
         func candidate(_ index: Int, extraMinutes: Int, priority: Priority) -> Candidate {
             let date = firstDate.addingTimeInterval(Double(extraMinutes) * 60)
@@ -243,7 +242,7 @@ nonisolated enum ReminderPlanner {
             PlannedReminder(
                 id: id,
                 date: date,
-                title: ReminderFormatting.title(icon: item.icon, name: item.name),
+                title: ReminderFormatting.title(name: item.name),
                 body: ReminderFormatting.atTimeBody(condition: rule.condition, isOn: item.isOn),
                 payload: ReminderPayload(switchID: item.id, wasOn: item.isOn),
                 repeatingClock: clock

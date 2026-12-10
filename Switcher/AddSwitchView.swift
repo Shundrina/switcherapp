@@ -114,6 +114,7 @@ struct AddSwitchView: View {
                 name: savedName.isEmpty ? "Назва перемикача" : savedName,
                 status: "Ще не перемикали",
                 icon: icon,
+                tone: tone,
                 isOn: previewIsOn
             )
             LampSwitch(isOn: previewIsOn)

@@ -10,7 +10,7 @@ final class SwitchItem {
     var isOn: Bool = false
     var createdAt: Date = Date.now
     var lastToggledAt: Date?
-    var iconRaw: String = "\u{2714}\u{FE0F}"
+    var iconRaw: String = "checkmark"
     var toneRaw: String = "amber"
     var note: String = ""
 
@@ -27,7 +27,7 @@ final class SwitchItem {
         self.createdAt = createdAt
     }
 
-    /// Старі записи зберігали назви SF Symbols — вони читаються як відповідні емодзі.
+    /// Старі записи (емодзі й назви case першого enum) читаються як відповідні символи; невідоме — «Позначка».
     var icon: SwitchIcon {
         get { SwitchIcon(rawValue: iconRaw) ?? SwitchIcon(legacyName: iconRaw) ?? .check }
         set { iconRaw = newValue.rawValue }

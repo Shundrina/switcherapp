@@ -29,20 +29,20 @@ final class AddSwitchPickerTapUITests: XCTestCase {
     }
 
     /// Відкрили екран додавання → по одному разу натиснули кожен з семи основних значків, починаючи
-    /// з не обраних (за замовчуванням обрано ✔️, тож він останній) → кожне натискання одразу обирає значок.
+    /// з не обраних (за замовчуванням обрано «Позначка», тож вона остання) → кожне натискання одразу обирає значок.
     @MainActor
     func testEachFeaturedIconIsSelectedByFirstTap() throws {
         let app = XCUIApplication.launchedForTesting()
         openAddScreen(in: app)
 
-        // ✔️ — U+2714 U+FE0F, як його видає клавіатура.
-        let check = "\u{2714}\u{FE0F}"
+        // Значки — за назвою символу (`iconOption_<назва>`), як їх зберігає застосунок.
+        let check = "checkmark"
         let checkCell = app.buttons[AccessibilityID.iconOption(check)]
-        XCTAssertTrue(checkCell.waitForExistence(timeout: uiTimeout), "Немає комірки ✔️ у сітці значків")
-        XCTAssertTrue(checkCell.isSelected, "За замовчуванням не обрано значок ✔️")
+        XCTAssertTrue(checkCell.waitForExistence(timeout: uiTimeout), "Немає комірки «Позначка» у сітці значків")
+        XCTAssertTrue(checkCell.isSelected, "За замовчуванням не обрано значок «Позначка»")
 
-        for emoji in ["🔥", "🔒", "💊", "🔌", "🪴", "💧", check] {
-            tapOnce(app.buttons[AccessibilityID.iconOption(emoji)], what: "значок \(emoji)")
+        for symbol in ["flame", "lock", "pill", "powerplug", "leaf", "drop", check] {
+            tapOnce(app.buttons[AccessibilityID.iconOption(symbol)], what: "значок \(symbol)")
         }
     }
 

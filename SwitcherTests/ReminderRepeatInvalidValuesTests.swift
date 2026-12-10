@@ -245,8 +245,8 @@ struct ReminderRepeatInvalidPlannerTests {
     let toggledAt = TestClock.date(day: 11, hour: 8, minute: 0)
 
     private func plan(_ rule: ReminderRuleSnapshot, now: Date) -> [PlannedReminder] {
-        let item = ReminderSwitchSnapshot(id: switchID, name: "Газ горить", icon: SwitchIcon(rawValue: "🔥")!,
-                                          isOn: true, createdAt: TestClock.date(day: 1, hour: 9, minute: 0),
+        let item = ReminderSwitchSnapshot(id: switchID, name: "Газ горить", isOn: true,
+                                          createdAt: TestClock.date(day: 1, hour: 9, minute: 0),
                                           lastToggledAt: toggledAt, rules: [rule])
         return ReminderPlanner.plan(for: [item], now: now, calendar: calendar)
     }

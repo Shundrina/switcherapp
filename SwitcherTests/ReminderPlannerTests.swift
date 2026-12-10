@@ -32,9 +32,6 @@ struct ReminderPlannerTests {
     let toggledAt = TestClock.date(day: 11, hour: 8, minute: 0)
     let createdAt = TestClock.date(day: 1, hour: 9, minute: 0)
 
-    static let flame = SwitchIcon(rawValue: "🔥")!
-    static let plant = SwitchIcon(rawValue: "🪴")!
-
     /// Правило, змінене давно (`editedAt` — `.distantPast`): «запізніле правило» тут не діє,
     /// його перевіряє `ReminderLateRuleTests`.
     private func rule(_ condition: ReminderCondition, _ amount: Int, _ unit: ReminderUnit,
@@ -51,14 +48,14 @@ struct ReminderPlannerTests {
         case .some(let date): date
         }
         return ReminderSwitchSnapshot(
-            id: id ?? gasID, name: "Газ горить", icon: Self.flame, isOn: isOn,
+            id: id ?? gasID, name: "Газ горить", isOn: isOn,
             createdAt: createdAt, lastToggledAt: lastToggle, rules: rules
         )
     }
 
     private func flowers(isOn: Bool = true, lastToggledAt: Date, _ rules: [ReminderRuleSnapshot]) -> ReminderSwitchSnapshot {
         ReminderSwitchSnapshot(
-            id: flowersID, name: "Полила квіти", icon: Self.plant, isOn: isOn,
+            id: flowersID, name: "Полила квіти", isOn: isOn,
             createdAt: createdAt, lastToggledAt: lastToggledAt, rules: rules
         )
     }
@@ -79,7 +76,7 @@ struct ReminderPlannerTests {
         try #require(result.count == 1)
         let reminder = result[0]
         #expect(reminder.date == toggledAt.addingTimeInterval(30 * 60))
-        #expect(reminder.title == "🔥 Газ горить")
+        #expect(reminder.title == "Газ горить")
         #expect(reminder.body == "Увімкнено вже 30 хв")
         #expect(reminder.payload == ReminderPayload(switchID: gasID, wasOn: true))
     }
@@ -119,7 +116,7 @@ struct ReminderPlannerTests {
         let result = plan([gas(isOn: isOn, [rule(.always, 3, .days)])], now: now)
 
         try #require(result.count == 1)
-        #expect(result[0].title == "🔥 Газ горить")
+        #expect(result[0].title == "Газ горить")
         #expect(result[0].body == "Не перемикали вже 3 дні")
         #expect(result[0].payload == ReminderPayload(switchID: gasID, wasOn: isOn))
     }
@@ -203,7 +200,7 @@ struct ReminderPlannerTests {
             TestClock.date(day: 11, hour: 8, minute: 50)
         ])
         #expect(result.map(\.body) == ["Увімкнено вже 30 хв", "Увімкнено вже 40 хв", "Увімкнено вже 50 хв"])
-        #expect(result.allSatisfy { $0.title == "🔥 Газ горить" })
+        #expect(result.allSatisfy { $0.title == "Газ горить" })
         #expect(result.allSatisfy { $0.payload == ReminderPayload(switchID: gasID, wasOn: true) })
     }
 
@@ -456,7 +453,7 @@ struct ReminderPlannerTests {
             TestClock.date(day: 11, hour: 10, minute: 0),
             TestClock.date(day: 11, hour: 20, minute: 0)
         ])
-        #expect(result.map(\.title) == ["🔥 Газ горить", "🔥 Газ горить", "🪴 Полила квіти"])
+        #expect(result.map(\.title) == ["Газ горить", "Газ горить", "Полила квіти"])
         #expect(result.map(\.body) == ["Увімкнено вже 30 хв", "Не перемикали вже 2 год", "Не перемикали вже 1 день"])
         #expect(result.map(\.payload) == [
             ReminderPayload(switchID: gasID, wasOn: true),

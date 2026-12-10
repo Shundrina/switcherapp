@@ -201,7 +201,8 @@ private struct SwitchRow: View {
             } else {
                 HStack(spacing: 14) {
                     Button(action: onOpen) {
-                        SwitchCardLabel(name: item.name, status: item.statusText(now: now), icon: item.icon, isOn: item.isOn)
+                        SwitchCardLabel(name: item.name, status: item.statusText(now: now), icon: item.icon, tone: item.tone,
+                                        isOn: item.isOn)
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
@@ -227,7 +228,7 @@ private struct SwitchRow: View {
         return VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 14) {
                 Button(action: onOpen) {
-                    IconBubble(icon: item.icon, isOn: item.isOn)
+                    IconBubble(icon: item.icon, tone: item.tone, isOn: item.isOn)
                 }
                 .buttonStyle(.plain)
                 .accessibilityHidden(true)

@@ -1,0 +1,739 @@
+<title>Спокійніші значки Switcher</title>
+<!--
+  Символи SF Symbols підставляються з PNG у теці symbols/ (по одному файлу на назву, крапки в імені
+  зберігаються: symbols/door.left.hand.closed.png). Повний список — symbols.txt.
+  Щоб відносні розміри символів збігалися з телефоном, кожен PNG краще відмалювати однаково:
+  чорний монохромний символ, вага Regular, той самий кегль, по центру квадратного полотна
+  (наприклад, кегль 64 pt на полотні 96×96, прозоре тло). Колір тут задається через CSS `color`.
+  Власні значки (пончик, чайник, зуб, віник) — symbols/custom.<назва>.<a|b|c>.png, відмальовані з
+  custom/<назва>-<a|b|c>.svg (полотно 200×200 — те саме, що в PNG справжніх символів).
+  У репозиторії PNG символів немає (ліцензія Apple на гліфи SF Symbols не дозволяє їх поширювати),
+  тож у браузері значки порожні: цей файл — специфікація констант (SYM_SECTIONS, FULLMAP, TONES, DEEP,
+  PASTEL, OPTICAL), а не готовий макет.
+-->
+<style>
+:root { --z: .62; }
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: #DADDE2; color: #16181D;
+  font: 15px/1.45 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+main { max-width: 1640px; margin: 0 auto; padding: 28px 24px 96px; }
+h1 { font-size: 34px; line-height: 1.15; margin: 0 0 10px; }
+h2 { font-size: 30px; margin: 72px 0 6px; padding-top: 24px; border-top: 2px solid #B9BEC7; }
+h3 { font-size: 19px; margin: 30px 0 10px; }
+p, li { max-width: 980px; }
+code { font: 13px/1.3 ui-monospace, "SF Mono", Menlo, monospace; background: #ffffff99; padding: 1px 5px; border-radius: 5px; }
+a { color: #1D5FA8; }
+.muted { color: #5B616E; }
+.toolbar { position: sticky; top: 0; z-index: 10; display: flex; gap: 8px; align-items: center; flex-wrap: wrap;
+  padding: 10px 0; background: #DADDE2EE; backdrop-filter: blur(6px); }
+.toolbar a, .toolbar button { font-family: inherit; font-size: 14px; font-weight: 600; line-height: 1; padding: 9px 14px; border-radius: 999px;
+  border: 0; background: #fff; color: #16181D; text-decoration: none; cursor: pointer; }
+.toolbar button.on { background: #16181D; color: #fff; }
+.toolbar .sep { width: 1px; height: 24px; background: #B9BEC7; margin: 0 4px; }
+
+/* Символ SF Symbols: маска з PNG, колір — через color */
+.sym { display: inline-block; width: 1em; height: 1em; background: currentColor;
+  -webkit-mask: var(--s) center/contain no-repeat; mask: var(--s) center/contain no-repeat;
+  vertical-align: middle; flex: none; }
+.emo { display: inline-block; line-height: 1; vertical-align: middle;
+  font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif; }
+
+/* Телефон */
+.phones { display: flex; flex-wrap: wrap; gap: 22px 26px; align-items: flex-start; }
+figure.ph { margin: 0; }
+figure.ph figcaption { text-align: center; font-size: 13px; color: #5B616E; margin-top: 6px; }
+.phone { zoom: var(--z); width: 414px; height: 868px; padding: 12px; border-radius: 60px; background: #0B0C0E;
+  box-shadow: 0 12px 34px rgba(0,0,0,.28), inset 0 0 0 2px #2B2E33; }
+.screen { width: 390px; height: 844px; border-radius: 48px; overflow-x: hidden; overflow-y: auto; scrollbar-width: none; position: relative; }
+.screen::-webkit-scrollbar { display: none; }
+.sb { height: 54px; display: flex; justify-content: space-between; align-items: center; padding: 6px 34px 0 44px;
+  font-weight: 600; font-size: 17px; }
+.sb .dots { display: flex; gap: 6px; align-items: center; }
+.sb .dots i { display: block; width: 18px; height: 11px; border-radius: 3px; border: 1.5px solid currentColor; opacity: .9; }
+.sb .dots b { display: block; width: 26px; height: 12px; border-radius: 4px; background: currentColor; opacity: .9; }
+
+.hdr { padding: 16px 20px 16px; }
+.caps { font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: .5px; }
+.big { font-size: 34px; font-weight: 700; line-height: 41px; letter-spacing: .2px; }
+.cnt { font-size: 15px; font-weight: 500; margin-top: 2px; }
+.hrow { display: flex; align-items: flex-end; justify-content: space-between; gap: 8px; }
+.round44 { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; flex: none; }
+.list { padding: 0 16px 24px; display: flex; flex-direction: column; gap: 10px; }
+.card { display: flex; align-items: center; gap: 14px; padding: 16px; border-radius: 24px; }
+.ctext { flex: 1; min-width: 0; }
+.nm { font-size: 17px; font-weight: 600; line-height: 22px; }
+.st { font-size: 13px; font-weight: 500; margin-top: 3px; font-variant-numeric: tabular-nums; }
+.bub { border-radius: 50%; display: grid; place-items: center; flex: none; }
+.lamp { border-radius: 999px; display: flex; align-items: center; flex: none; }
+.lamp > div { border-radius: 50%; background: #fff; }
+.cell { border-radius: 18px; display: grid; place-items: center; min-width: 0; }
+.grid4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+.grid6 { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
+.sec { margin-top: 20px; }
+.sec > .caps { padding: 0 4px; margin-bottom: 8px; }
+.pad16 { padding: 0 16px; }
+.tones { display: flex; gap: 10px; }
+.tone { width: 44px; height: 44px; border-radius: 50%; position: relative; }
+.panel { border-radius: 20px; overflow: hidden; }
+.rrow { display: flex; align-items: center; gap: 12px; padding: 12px 16px; min-height: 52px; font-size: 17px; font-weight: 500; line-height: 22px; }
+.summary { display: flex; gap: 12px; align-items: flex-start; padding: 16px; border-radius: 20px; font-size: 17px; font-weight: 600; line-height: 22px; color: #16181D; }
+.preview { font-size: 13px; padding: 8px 4px 0; line-height: 18px; }
+.annot { margin-top: 26px; border: 1.5px dashed; border-radius: 22px; padding: 12px; }
+.annot > .caps { margin: 0 4px 8px; }
+.hero { margin: 0 16px; padding: 20px; border-radius: 28px; }
+.hero .top { display: flex; justify-content: space-between; align-items: center; }
+.hero .title { font-size: 28px; font-weight: 700; line-height: 34px; margin-top: 16px; }
+.hero .sub { font-size: 15px; font-weight: 500; margin-top: 4px; }
+.hero .note { font-size: 13px; min-height: 44px; display: flex; align-items: center; }
+.navbar { height: 52px; display: flex; align-items: center; padding: 0 16px; }
+
+/* Смуги під телефонами */
+.strips { display: flex; flex-wrap: wrap; gap: 18px; margin-top: 18px; }
+.strip { background: #fff; border-radius: 18px; padding: 14px 16px; }
+.strip h4 { margin: 0 0 10px; font-size: 14px; }
+.duo { display: flex; gap: 12px; flex-wrap: wrap; }
+.mini { width: 358px; padding: 12px; border-radius: 16px; }
+.wall { width: 372px; padding: 14px; border-radius: 18px; background: linear-gradient(160deg, #6A7FA8, #C9A27E); }
+.wall.dark { background: linear-gradient(160deg, #1F2638, #3B2D2A); }
+.notif { display: flex; gap: 10px; padding: 12px 14px; border-radius: 22px; align-items: flex-start; }
+.notif .appi { width: 38px; height: 38px; border-radius: 9px; background: #16181D; display: grid; place-items: center; flex: none; }
+.notif .appi i { display: block; width: 24px; height: 14px; border-radius: 99px; background: #FFC83D; position: relative; }
+.notif .appi i::after { content: ""; position: absolute; right: 2px; top: 2px; width: 10px; height: 10px; border-radius: 50%; background: #fff; }
+.notif .t { font-size: 15px; font-weight: 600; line-height: 20px; }
+.notif .b { font-size: 15px; line-height: 20px; }
+.notif .meta { display: flex; justify-content: space-between; font-size: 13px; opacity: .65; }
+.cand { display: grid; grid-template-columns: 110px repeat(4, 64px); gap: 8px; align-items: center; font-size: 12px; }
+.cand .lbl { font-size: 13px; }
+.cand .cell { height: 56px; }
+.cand .cap { font-size: 10px; text-align: center; line-height: 1.2; overflow-wrap: anywhere; margin-top: 2px; }
+.weightrow { display: flex; gap: 8px; flex-wrap: wrap; }
+.weightrow .cell { width: 52px; height: 52px; }
+
+/* Смуга власних значків */
+.dgrid { display: grid; grid-template-columns: 70px repeat(6, auto); gap: 8px 10px; align-items: center; justify-items: center; }
+.dgrid .dt { justify-self: start; font-weight: 700; font-size: 14px; padding-top: 14px; }
+.dgrid .dh { font-size: 11px; text-align: center; line-height: 1.2; padding-top: 14px; max-width: 104px; }
+.dgrid .dh .chosen { display: inline-block; margin-top: 3px; font-size: 10px; font-weight: 700; padding: 1px 7px; border-radius: 99px; background: #1E7A50; color: #fff; }
+.dgrid .dl { justify-self: start; font-size: 12px; }
+.dgrid .sep { border-left: 1.5px dashed currentColor; padding-left: 16px; }
+.dgrid .dc.sep { border-color: #8A909C66; }
+.dgrid .dc.pick { outline: 2px solid #1E7A50; outline-offset: 3px; border-radius: 14px; }
+.dcard { padding: 8px; border-radius: 16px; }
+.picks { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center; margin: 0 0 12px; font-size: 13px; }
+.picks b { margin-right: 6px; }
+.picks button { font-family: inherit; font-size: 13px; font-weight: 600; line-height: 1; padding: 6px 11px; margin-right: 4px; border-radius: 999px;
+  border: 1px solid #B9BEC7; background: #fff; color: #16181D; cursor: pointer; }
+.picks button.on { background: #16181D; border-color: #16181D; color: #fff; }
+
+/* Тексти під варіантом */
+.notes { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 16px; margin-top: 18px; }
+.box { background: #fff; border-radius: 18px; padding: 16px 20px; }
+.box h4 { margin: 0 0 8px; font-size: 16px; }
+.box ul { margin: 0; padding-left: 20px; }
+.box li { margin: 4px 0; }
+.good h4 { color: #1E7A50; } .bad h4 { color: #A8381A; }
+table { border-collapse: collapse; background: #fff; border-radius: 14px; overflow: hidden; font-size: 14px; margin-top: 8px; max-width: 1200px; }
+th, td { text-align: left; vertical-align: top; padding: 8px 12px; border-bottom: 1px solid #E3E5E9; }
+th { background: #F1F2F4; font-weight: 600; }
+td .sym { font-size: 22px; }
+td .emo { font-size: 20px; }
+.rec { background: #16181D; color: #F4F5F7; border-radius: 22px; padding: 22px 26px; margin-top: 56px; }
+.rec h2 { border: 0; margin: 0 0 8px; padding: 0; color: #fff; }
+.rec code { background: #ffffff22; color: #fff; }
+.rec a { color: #9CCBFF; }
+details { margin-top: 12px; }
+summary { cursor: pointer; font-weight: 600; }
+.tag { display: inline-block; font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 99px; background: #16181D; color: #fff; vertical-align: middle; }
+</style>
+<main>
+
+<h1>Спокійніші значки перемикачів — три варіанти</h1>
+<p><b>Проблема.</b> Зараз значки — кольорові емодзі: строкаті, різні за стилем із системними значками застосунку (дзвіночок, плюс, олівець), а в темній темі ✔️ майже не видно, 🔌 — слабко. Перша спроба з SF Symbols не підійшла через <b>неточні значення</b> (губи замість зуба, торт замість пончика, бульбашки замість віника, кухоль замість чайника, пляшка замість молока, дерево замість кактуса), а телефон, ноутбук, телевізор, двері й вікно виглядали важчими за решту.</p>
+<p><b>Правило для всіх варіантів:</b> кожен значок має читатися без підпису. Якщо точного символу немає, предмет замінено іншим для тієї самої справи або прибрано — у таблиці під варіантом сказано, що й чому.</p>
+<p class="muted">Кожен варіант показано у світлій і темній темі: список перемикачів, екран перемикача (сітка «7 основних + …», нагадування й речення-підсумок з вікна нагадування) і екран «Усі значки» (прокручується всередині телефона). Під телефонами — сповіщення, ті самі перемикачі увімкненими в інших кольорах, восьма комірка з неосновним значком, «за/проти» і що змінити в коді. Кольори — з <code>Theme.swift</code> і <code>SwitchTone</code>.</p>
+
+<div class="toolbar">
+  <a href="#now">Як зараз</a><a href="#A">А. Контурні</a><a href="#B">Б. У кольорі</a><a href="#custom">Власні значки</a><a href="#V">В. Емодзі спокійніші</a><a href="#rec">Рекомендація</a>
+  <span class="sep"></span>
+  <span class="muted" style="font-size:13px">Масштаб телефонів:</span>
+  <button data-z=".5">50 %</button><button data-z=".62" class="on">62 %</button><button data-z=".8">80 %</button><button data-z="1">100 %</button>
+</div>
+
+<h2 id="now">Як зараз (для порівняння)</h2>
+<p>Темна тема: ✔️ («Зробила вправи») і 🔌 («Зарядити телефон») губляться на темному кружечку й темній комірці. Строкаті емодзі в списку змагаються з кольором картки — а саме кольором картки застосунок показує «увімкнено».</p>
+<div class="phones" id="now-phones"></div>
+
+<!-- ===================== А ===================== -->
+<h2 id="A">А. Одноколірні контурні символи</h2>
+<p><b>Ідея.</b> Значок — контурний SF Symbol кольору тексту, як дзвіночок і плюс, що вже є в застосунку. Увесь колір — від картки перемикача. Одна вага (Regular) для всіх; прямокутні значки (телефон, ноутбук, телевізор, двері, вікно, гараж, холодильник, пральна й посудомийна машини, плита, духовка, кондиціонер, обігрівач) на 15 % менші, щоб не здаватися важчими. Це пряме правило HIG: «Depending on the visual weight of an icon, you may need to adjust its dimensions to ensure that it appears visually consistent with other icons» (<a href="https://developer.apple.com/design/human-interface-guidelines/icons">HIG, Icons</a>). А контурний варіант HIG радить саме для списків: «The outline variant works well in toolbars, lists, and other places where you display a symbol alongside text» (<a href="https://developer.apple.com/design/human-interface-guidelines/sf-symbols">HIG, SF Symbols</a>).</p>
+<div class="phones" id="A-phones"></div>
+<div class="strips" id="A-strips"></div>
+
+<div class="notes">
+  <div class="box"><h4>Що змінюється порівняно з поточним</h4><ul>
+    <li>Емодзі → контурні SF Symbols кольору тексту (<code>Theme.ink</code>), на увімкненій картці — <code>Theme.onTone</code>. Кружечки й комірки — ті самі, що зараз.</li>
+    <li>Набір: 60 значків замість 51. Прибрано 2 (молоко, кактус); 4 — власні значки в стилі SF Symbols (пончик, зуб, віник, чайник); додано 11 нових (кран, кондиціонер, обігрівач, вентилятор, гараж, плита, духовка, посудомийка, холодильник, шприц, пластир); у 4 змінено назву для VoiceOver під малюнок.</li>
+    <li><b>Погоджено:</b> у сповіщенні значка немає — заголовок лише з назви: «Газ горить». Ліворуч і так стоїть значок застосунку.</li>
+  </ul></div>
+  <div class="box good"><h4>За</h4><ul>
+    <li>Найспокійніший: на екрані один колір на рядок — колір картки, і він означає «увімкнено».</li>
+    <li>Темна тема працює сама собою: значок — того ж кольору, що текст, тож ✔️ і 🔌 більше не губляться.</li>
+    <li>Один стиль з рештою застосунку: дзвіночок, плюс, шеврон, олівець — теж SF Symbols.</li>
+    <li>Натискань стільки ж: основний значок — 1, з «Усіх значків» — 2.</li>
+    <li>VoiceOver читає ту саму назву значка, що й зараз (<code>title</code>): змінено лише 4 назви під новий малюнок, нові значки отримують свої назви.</li>
+  </ul></div>
+  <div class="box bad"><h4>Проти</h4><ul>
+    <li>Вимкнені перемикачі в списку розрізняються лише формою значка й назвою — з одного погляду гірше, ніж кольорові емодзі.</li>
+    <li>Двох значків більше немає (молоко, кактус) — у того, хто їх обрав, з'явиться інший значок (див. «Старі записи» нижче).</li>
+    <li>4 власні значки треба намалювати, перевірити в SF Symbols і підтримувати самій — Apple їх не оновлює.</li>
+    <li>Великий шрифт: як зараз — кружечок і комірки фіксованого розміру, значок не росте з текстом. Ні краще, ні гірше.</li>
+  </ul></div>
+  <div class="box"><h4>Що змінити в коді — <span class="tag">середньо</span></h4><ul>
+    <li><code>Models/SwitchAppearance.swift</code> — таблиця значків: назва символу, чи він власний, назва для VoiceOver, масштаб (1 або 0,85); відповідність «емодзі → символ» для старих записів (зараз у базі лежить саме емодзі) і старих назв (<code>legacyName</code>).</li>
+    <li><code>Components/SwitchCard.swift</code> — <code>IconBubble</code>: <code>Image(systemName:)</code> замість <code>Text</code>; для 4 власних — <code>Image("custom.donut")</code> тощо з каталогу ресурсів.</li>
+    <li><code>Assets.xcassets</code> — 4 нові Symbol Image Set (власні значки).</li>
+    <li><code>Components/Pickers.swift</code> — вміст <code>IconCell</code> у сітці й «Усіх значках»; ідентифікатори <code>iconOption_…</code> стануть англійськими назвами.</li>
+    <li><code>Models/ReminderFormatting.swift</code> (<code>title</code>) і рядок <code>preview</code> у <code>Reminders/ReminderEditorView.swift</code> — без значка.</li>
+    <li>Тести: <code>SwitchIconTests</code> (32 згадки), <code>UITestSupport.swift</code> і тести сповіщень.</li>
+  </ul></div>
+</div>
+
+<h3>Таблиця замін для неточних значень (спільна для А і Б)</h3>
+<table>
+  <tr><th>Зараз</th><th>Перша спроба</th><th>Пропоную</th><th>Назва для VoiceOver</th><th>Чому</th></tr>
+  <tr><td><span class="emo">🦷</span> Зуб</td><td><code>mouth</code> (губи)</td><td><span class="sym" style="--s:url(symbols/custom.tooth.b.png)"></span> <b>власний значок</b> (начерк b, «чистий зуб»)</td><td>Зуб</td><td>У SF Symbols немає ні зуба, ні зубної щітки; губи читаються як «рот» чи «поцілунок». Усі три начерки — у смузі «Власні значки» під Б.</td></tr>
+  <tr><td><span class="emo">🍩</span> Пончик</td><td><code>birthday.cake</code> (торт)</td><td><span class="sym" style="--s:url(symbols/custom.donut.c.png)"></span> <b>власний значок</b> (начерк c, надкушений)</td><td>Пончик</td><td>Пончика немає, торт означає «свято». Усі три начерки — у смузі «Власні значки» під Б.</td></tr>
+  <tr><td><span class="emo">🧹</span> Віник</td><td><code>bubbles.and.sparkles</code> (бульбашки)</td><td><span class="sym" style="--s:url(symbols/custom.broom.c.png)"></span> <b>власний значок</b> (начерк c, мітла й пил; розділ «Дім»)</td><td>Віник</td><td>Віника немає; <code>robotic.vacuum</code> без підпису — просто шайба. Усі три начерки — у смузі під Б.</td></tr>
+  <tr><td><span class="emo">🫖</span> Чайник</td><td><code>mug</code> (кухоль)</td><td><span class="sym" style="--s:url(symbols/custom.kettle.b.png)"></span> <b>власний значок</b> (начерк b, електричний)</td><td>Чайник</td><td>Чайника немає, кухоль і кавник — інша справа. Окремо в «Кухню» додано <span class="sym" style="--s:url(symbols/stove.png)"></span> <code>stove</code> «Плита» і <span class="sym" style="--s:url(symbols/oven.png)"></span> <code>oven</code> «Духовка» (замість попередньої заміни на <code>cooktop</code>).</td></tr>
+  <tr><td><span class="emo">🌵</span> Кактус</td><td><code>tree</code> (дерево)</td><td><b>прибрати</b></td><td>—</td><td>Кактуса немає. Кімнатні рослини покриває <span class="sym" style="--s:url(symbols/leaf.png)"></span> «Рослина» — старі записи переходять на неї.</td></tr>
+  <tr><td><span class="emo">🥛</span> Молоко</td><td><code>waterbottle</code> (пляшка)</td><td><b>прибрати</b></td><td>—</td><td>Молока немає. Купити молоко — це <span class="sym" style="--s:url(symbols/cart.png)"></span> «Покупки»; старі записи переходять на них. <span class="sym" style="--s:url(symbols/refrigerator.png)"></span> «Холодильник» лишається окремо — для справи «зачинила холодильник?».</td></tr>
+  <tr><td><span class="emo">🪴</span> Вазон</td><td><code>leaf</code></td><td><span class="sym" style="--s:url(symbols/leaf.png)"></span> <code>leaf</code></td><td><b>Рослина</b> (було «Вазон»)</td><td>Вазона немає. Листок читається як «рослина» — змінюю назву, а не значок.</td></tr>
+  <tr><td><span class="emo">🌻</span> Соняшник</td><td><code>camera.macro</code></td><td><span class="sym" style="--s:url(symbols/camera.macro.png)"></span> <code>camera.macro</code></td><td><b>Квітка</b> (було «Соняшник»)</td><td>Це тюльпан, не соняшник. Як «квітка» читається однозначно.</td></tr>
+  <tr><td><span class="emo">🍽️</span> Тарілка</td><td><code>fork.knife</code></td><td><span class="sym" style="--s:url(symbols/fork.knife.png)"></span> <code>fork.knife</code></td><td><b>Їжа</b> (було «Тарілка»)</td><td>На малюнку виделка й ніж — VoiceOver має називати те, що видно.</td></tr>
+  <tr><td><span class="emo">🔋</span> Батарея</td><td><code>battery.100</code></td><td><span class="sym" style="--s:url(symbols/battery.25.png)"></span> <code>battery.25</code></td><td><b>Заряд</b> (було «Батарея»)</td><td>Повна батарея майже вся заповнена — найважчий значок набору. Майже порожня — контурна й сама підказує справу «зарядити».</td></tr>
+  <tr><td><span class="emo">🪟</span> Вікно</td><td><code>window.casement</code></td><td><span class="sym" style="--s:url(symbols/window.vertical.closed.png)"></span> <code>window.vertical.closed</code></td><td>Вікно</td><td>Менше дрібних ліній, ніж у стулчастого вікна, — легше на 24 pt. Обидва є в смузі «запасних» вище, вибрати на око.</td></tr>
+  <tr><td><span class="emo">📱💻📺🚪</span></td><td><code>iphone</code>, <code>laptopcomputer</code>, <code>tv</code>, <code>door.left.hand.closed</code></td><td>ті самі, але на 15 % менші</td><td>без змін</td><td>Великі прямокутники здаються важчими (правило HIG про оптичну вагу вище). Якщо після відмальовки все одно важкі — легші кандидати в смузі «запасних».</td></tr>
+  <tr><td><span class="emo">🧊📷🎧</span></td><td><code>snowflake</code>, <code>camera</code>, <code>headphones</code></td><td>лишаються</td><td>Лід, Фотоапарат, Навушники</td><td>Значення точні.</td></tr>
+</table>
+<h3>Нові значки (погоджено 9 грудня)</h3>
+<table>
+  <tr><th>Розділ</th><th>Символ</th><th>Назва для VoiceOver</th></tr>
+  <tr><td>Дім</td><td><span class="sym" style="--s:url(symbols/spigot.png)"></span> <code>spigot</code></td><td>Кран</td></tr>
+  <tr><td>Дім</td><td><span class="sym" style="--s:url(symbols/air.conditioner.horizontal.png)"></span> <code>air.conditioner.horizontal</code></td><td>Кондиціонер</td></tr>
+  <tr><td>Дім</td><td><span class="sym" style="--s:url(symbols/heater.vertical.png)"></span> <code>heater.vertical</code></td><td>Обігрівач</td></tr>
+  <tr><td>Дім</td><td><span class="sym" style="--s:url(symbols/fan.png)"></span> <code>fan</code></td><td>Вентилятор</td></tr>
+  <tr><td>Дім</td><td><span class="sym" style="--s:url(symbols/door.garage.closed.png)"></span> <code>door.garage.closed</code></td><td>Гараж</td></tr>
+  <tr><td>Кухня</td><td><span class="sym" style="--s:url(symbols/stove.png)"></span> <code>stove</code></td><td>Плита</td></tr>
+  <tr><td>Кухня</td><td><span class="sym" style="--s:url(symbols/oven.png)"></span> <code>oven</code></td><td>Духовка</td></tr>
+  <tr><td>Кухня</td><td><span class="sym" style="--s:url(symbols/dishwasher.png)"></span> <code>dishwasher</code></td><td>Посудомийка</td></tr>
+  <tr><td>Кухня</td><td><span class="sym" style="--s:url(symbols/refrigerator.png)"></span> <code>refrigerator</code></td><td>Холодильник</td></tr>
+  <tr><td>Здоров'я</td><td><span class="sym" style="--s:url(symbols/syringe.png)"></span> <code>syringe</code></td><td>Шприц</td></tr>
+  <tr><td>Здоров'я</td><td><span class="sym" style="--s:url(symbols/bandage.png)"></span> <code>bandage</code></td><td>Пластир</td></tr>
+</table>
+<p class="muted">Версію iOS для нових символів варто звірити в застосунку SF Symbols (панель «Availability»): усі мають бути не новіші за iOS 18.</p>
+<p><b>Старі записи.</b> Перемикачі з прибраними емодзі треба на щось перевести: 🌵 → «Рослина», 🥛 → «Покупки». Такий перемикач покаже інший значок — варто сказати про це в описі збірки. 🦷, 🍩, 🧹, 🫖 переходять на власні значки з тим самим значенням.</p>
+
+<details>
+  <summary>Повна відповідність «емодзі → символ» (для перенесення старих записів)</summary>
+  <table id="fullmap"></table>
+</details>
+
+<!-- ===================== Б ===================== -->
+<h2 id="B">Б. Символ у кольорі перемикача</h2>
+<p><b>Ідея.</b> Ті самі символи й заміни, що в А, але значок забарвлений у колір свого перемикача. Вимкнений рядок: темний відтінок кольору на блідому кружечку того ж кольору (у темній темі — сам колір на приглушеному кружечку). Увімкнений: темний відтінок на білому кружечку поверх кольорової картки. У сітці вибору значки фарбуються в поточний колір перемикача, тож видно, як буде. Схоже на значки списків у системних «Нагадуваннях», де символ стоїть на колі кольору списку. HIG описує такий підхід як «multiple opacities of your app’s accent color to give symbols depth» (режим hierarchical, <a href="https://developer.apple.com/design/human-interface-guidelines/sf-symbols">HIG, SF Symbols</a>).</p>
+<div class="phones" id="B-phones"></div>
+<div class="strips" id="B-strips"></div>
+
+<div class="notes">
+  <div class="box"><h4>Що змінюється порівняно з поточним</h4><ul>
+    <li>Усе з варіанта А (символи, заміни, власні значки, сповіщення без значка).</li>
+    <li>Для кожного з 6 кольорів додано ще 3 значення: темний відтінок для значка (≈ 5:1 до білого й блідого тла), блідий кружечок для світлої теми, приглушений — для темної.</li>
+    <li><b>Режим hierarchical:</b> <code>.symbolRenderingMode(.hierarchical)</code> робить другорядні шари символу блідішими. Контурні символи цього набору здебільшого одношарові, тож різниці майже не буде — перевірити на телефоні.</li>
+    <li><b>Двошаровий підваріант (заливка кольором + контур)</b> — у смузі «Б2» вище. Як основний не пропоную: у третини набору немає варіанта <code>.fill</code> (галочка, двері, телефон, ноутбук, виделка з ножем, стетоскоп, біг, велосипед), і вони лишилися б без заливки.</li>
+  </ul></div>
+  <div class="box good"><h4>За</h4><ul>
+    <li>Вимкнені перемикачі в списку теж розрізняються кольором — свій «газ» серед шести знайти легше, ніж в А.</li>
+    <li>Значок і картка однієї барви: спокійніше за емодзі (один колір на рядок замість 3–4), але живіше за А.</li>
+    <li>Темна тема: значок — світлий колір перемикача на темному кружечку, добре видно.</li>
+    <li>Натискань і VoiceOver — як в А.</li>
+  </ul></div>
+  <div class="box bad"><h4>Проти</h4><ul>
+    <li>Зараз колір у списку означає «увімкнено». Кольорові кружечки на вимкнених картках розмивають цей сигнал — новачок може подумати, що «Полила квіти» теж увімкнено.</li>
+    <li>18 нових кольорів, які треба вивірити на контраст у двох темах і на кожній картці.</li>
+    <li>Те саме, що в А: 2 значки прибрано, 4 власні треба малювати й підтримувати.</li>
+    <li>Список кольоровіший навіть тоді, коли все вимкнено, — менш спокійно, ніж А.</li>
+  </ul></div>
+  <div class="box"><h4>Що змінити в коді — <span class="tag">середньо (А + кольори)</span></h4><ul>
+    <li>Усе з А.</li>
+    <li><code>Models/SwitchAppearance.swift</code> — у <code>SwitchTone</code> три нові кольори (<code>Color(light:dark:)</code> з <code>Theme.swift</code>).</li>
+    <li><code>IconBubble</code> отримує колір перемикача — отже, правки у викликах: <code>ContentView.swift</code>, <code>SwitchHistoryView.swift</code>, <code>ReminderEditorView.swift</code>.</li>
+    <li><code>Pickers.swift</code> — колір значка в невибраних комірках.</li>
+  </ul></div>
+</div>
+<h3>Таблиця замін</h3>
+<p>Та сама, що в А, — символи однакові, різниця лише в кольорі.</p>
+
+<!-- ===================== В ===================== -->
+<h2 id="V">В. Емодзі лишаються, але спокійніші</h2>
+<p><b>Ідея.</b> Набір не змінюється — всі 51 емодзі, значення точні. Кожне емодзі стоїть на м'якому світлому кружечку в обох темах (у темній — світло-сірий замість темного), трохи менше (46 % кружечка замість 50 %) і з насиченістю 80 %. У сітці вибору такий самий кружечок усередині комірки — тому ✔️ і 🔌 видно і в темній темі.</p>
+<div class="phones" id="V-phones"></div>
+<div class="strips" id="V-strips"></div>
+
+<div class="notes">
+  <div class="box"><h4>Що змінюється порівняно з поточним</h4><ul>
+    <li>Кружечок під емодзі в темній темі — <code>#B8BDC6</code> замість <code>#2A2E36</code>. У світлій усе як зараз (<code>#F1F2F4</code>).</li>
+    <li>У комірках сітки й «Усіх значків» з'являється кружечок під емодзі (на вибраній — білий напівпрозорий, як <code>bubbleOnTone</code>).</li>
+    <li><code>.saturation(0.8)</code> і трохи менший кегль — емодзі тихіші, але впізнавані.</li>
+    <li>Сповіщення — як зараз: «🔥 Газ горить».</li>
+  </ul></div>
+  <div class="box good"><h4>За</h4><ul>
+    <li>Найдешевше й без ризику: дані, тести, сповіщення не змінюються.</li>
+    <li>Усі значення точні, нічого не прибрано — «губи замість зуба» не виникає.</li>
+    <li>Виправлено темну тему: ✔️ і 🔌 стоять на світлому.</li>
+    <li>Найвпізнаваніше з одного погляду — і в списку, і в сповіщенні.</li>
+  </ul></div>
+  <div class="box bad"><h4>Проти</h4><ul>
+    <li>Строкатість лишається: багатоколірні малюнки поруч із контурними системними значками й кольоровою карткою.</li>
+    <li>У темній темі світлі кружечки — найяскравіші плями на екрані. На «Усіх значках» їх 51, це може муляти.</li>
+    <li>Вигляд емодзі вирішує Apple і перемальовує з новими iOS — ми його не контролюємо.</li>
+    <li>Не розв'язує задачу з беклогу («одноколірні контурні») — лише відкладає її.</li>
+  </ul></div>
+  <div class="box"><h4>Що змінити в коді — <span class="tag">мало</span></h4><ul>
+    <li><code>Theme.swift</code> — новий колір кружечка під емодзі (світла/темна).</li>
+    <li><code>Components/SwitchCard.swift</code> — <code>IconBubble</code>: цей колір і <code>.saturation(0.8)</code>.</li>
+    <li><code>Components/Pickers.swift</code> — кружечок усередині <code>IconCell</code>.</li>
+    <li>Тести не змінюються, крім, можливо, знімків вигляду.</li>
+  </ul></div>
+</div>
+<h3>Таблиця замін</h3>
+<table>
+  <tr><th>Зараз</th><th>Пропоную</th><th>Чому</th></tr>
+  <tr><td>усі 51 емодзі</td><td>без змін</td><td>Емодзі точні: зуб — зуб, пончик — пончик. Неточних значень у цьому варіанті немає.</td></tr>
+  <tr><td><span class="emo">✔️</span> у темній темі</td><td>те саме емодзі на світлому кружечку</td><td>Темна галочка на темному тлі зливається. Розглядала заміну на ✅ — це зелений квадрат, найгучніше емодзі набору, суперечить «спокійнішим». І на текстову ✔︎ кольору тексту — єдиний одноколірний значок серед кольорових виглядатиме як помилка.</td></tr>
+  <tr><td><span class="emo">🔌</span> у темній темі</td><td>те саме емодзі на світлому кружечку</td><td>Темно-сіра вилка — та сама проблема, те саме рішення.</td></tr>
+</table>
+
+<!-- ===================== Рекомендація ===================== -->
+<section class="rec" id="rec">
+  <h2>Рекомендація: А</h2>
+  <p><b>Вибрано: Б</b> (9 грудня) — 60 значків, з них 4 власні: пончик (начерк c), чайник (b), зуб (b), віник (c).</p>
+  <p>Це напрям, який уже погоджено в беклозі («одноколірні контурні»), і єдиний, що прибирає строкатість, а не маскує її. Претензії до першої спроби він закриває так: неточні значення — таблицею замін (кожен значок або однозначний, або власний, або прибраний), важкі прямокутники — однаковою вагою й зменшенням на 15 %, темну тему — кольором тексту.</p>
+  <p>Перш ніж вирішувати, варто подивитися на смугу «запасних кандидатів» під А, коли PNG буде відмальовано: телефон, ноутбук, телевізор, двері й вікно краще вибрати на око. Б можна додати пізніше поверх А, якщо список здасться надто сірим: це лише колір, символи ті самі. В — якщо міняти набір і значок у сповіщенні поки не хочеться: він дешевий і виправляє темну тему вже зараз.</p>
+  <p>Вибір за вами.</p>
+</section>
+
+</main>
+
+<script>
+/* ---------- Кольори з Theme.swift і SwitchTone ---------- */
+const T = {
+  light: { bg:'#F1F2F4', surface:'#FFFFFF', ink:'#16181D', muted:'#5B616E', line:'#E3E5E9', bubble:'#F1F2F4', track:'#8A909C' },
+  dark:  { bg:'#0F1114', surface:'#1B1E24', ink:'#F4F5F7', muted:'#A3A9B5', line:'#2A2E36', bubble:'#2A2E36', track:'#6B7280' }
+};
+const ON_TONE = '#16181D';
+const BUBBLE_ON_TONE = 'rgba(255,255,255,.55)';
+const TONES = { amber:'#FFC83D', coral:'#FF8F70', mint:'#5FD9A0', sky:'#6FB6FF', lilac:'#B9A2FF', pink:'#FF9AD0' };
+const TONE_ORDER = ['amber','coral','mint','sky','lilac','pink'];
+/* Нові для Б: темний відтінок значка й тло кружечка */
+const DEEP = { amber:'#8A5B00', coral:'#A8381A', mint:'#1E7A50', sky:'#1D5FA8', lilac:'#5B3FB8', pink:'#A8306E' };
+const PASTEL = {
+  light: { amber:'#FFF1C9', coral:'#FFE3DA', mint:'#D7F6E7', sky:'#DCEDFF', lilac:'#EEE8FF', pink:'#FFE4F2' },
+  dark:  { amber:'#49402A', coral:'#493533', mint:'#29433D', sky:'#2C3C50', lilac:'#3B3850', pink:'#493746' }
+};
+/* Новий для В: кружечок під емодзі */
+const EMOJI_DISC = { light:'#F1F2F4', dark:'#B8BDC6' };
+
+/* ---------- Власні значки ---------- */
+/* Вибрані користувачкою 9 грудня */
+const CHOSEN = { donut:'c', kettle:'b', tooth:'b', broom:'c' };
+/* Який начерк показувати в телефонах (кнопки в смузі); custom.donut → symbols/custom.donut.<a|b|c>.png */
+const DRAFT = { ...CHOSEN };
+const CUSTOM = [
+  ['donut',  'Пончик', ['a · згори', 'b · під кутом', 'c · надкушений'], ['fork.knife','cup.and.saucer','frying.pan'], 'pink'],
+  ['kettle', 'Чайник', ['a · для плити', 'b · електричний', 'c · з парою'], ['stove','oven','cup.and.saucer'], 'coral'],
+  ['tooth',  'Зуб',    ['a · корінний зуб', 'b · чистий зуб', 'c · зубна щітка'], ['pill','drop','stethoscope'], 'sky'],
+  ['broom',  'Віник',  ['a · мітла', 'b · віник', 'c · мітла й пил'], ['trash','washer','house'], 'mint']
+];
+const resolve = (name) => {
+  const m = /^custom\.(\w+)$/.exec(name);
+  return m ? `custom.${m[1]}.${DRAFT[m[1]]}` : name;
+};
+
+/* ---------- Набори значків ---------- */
+const SYM_SECTIONS = [
+  ['Дім', [['house','Дім'],['key','Ключ'],['lock','Замок'],['door.left.hand.closed','Двері'],['window.vertical.closed','Вікно'],['lightbulb','Лампочка'],['bathtub','Ванна'],['shower','Душ'],['washer','Прання'],['custom.broom','Віник'],['trash','Смітник'],['bed.double','Ліжко'],
+    ['spigot','Кран'],['air.conditioner.horizontal','Кондиціонер'],['heater.vertical','Обігрівач'],['fan','Вентилятор'],['door.garage.closed','Гараж']]],
+  ['Кухня', [['flame','Вогонь'],['custom.kettle','Чайник'],['stove','Плита'],['oven','Духовка'],['frying.pan','Сковорідка'],['cup.and.saucer','Кава'],['fork.knife','Їжа'],['snowflake','Лід'],['refrigerator','Холодильник'],['dishwasher','Посудомийка']]],
+  ['Техніка', [['powerplug','Живлення'],['iphone','Телефон'],['laptopcomputer','Ноутбук'],['battery.25','Заряд'],['tv','Телевізор'],['headphones','Навушники'],['camera','Фотоапарат']]],
+  ["Здоров'я", [['pill','Ліки'],['syringe','Шприц'],['bandage','Пластир'],['drop','Крапля'],['custom.tooth','Зуб'],['figure.run','Біг'],['figure.mind.and.body','Медитація'],['moon.zzz','Сон'],['stethoscope','Стетоскоп'],['custom.donut','Пончик']]],
+  ['Рослини й тварини', [['leaf','Рослина'],['camera.macro','Квітка'],['dog','Собака'],['cat','Кіт'],['fish','Риба'],['bird','Пташка']]],
+  ['Справи', [['checkmark','Позначка'],['calendar','Календар'],['alarm','Будильник'],['bell','Дзвоник'],['shippingbox','Посилка'],['banknote','Гроші'],['car','Автомобіль'],['bicycle','Велосипед'],['envelope','Лист'],['cart','Покупки']]]
+];
+const SYM_FEATURED = ['checkmark','flame','lock','pill','powerplug','leaf','drop'];
+const EMO_SECTIONS = [
+  ['Дім', ['🏠','🔑','🔒','🚪','🪟','💡','🛁','🚿','🧺','🧹','🗑️','🛏️']],
+  ['Кухня', ['🔥','🍳','☕','🫖','🧊','🍽️','🥛']],
+  ['Техніка', ['🔌','📱','💻','🔋','📺','🎧','📷']],
+  ["Здоров'я", ['💊','💧','🦷','🏃','🧘','😴','🩺','🍩']],
+  ['Рослини й тварини', ['🪴','🌵','🌻','🐕','🐈','🐟','🐦']],
+  ['Справи', ['✔️','📅','⏰','🔔','📦','💸','🚗','🚲','✉️','🛒']]
+];
+const EMO_FEATURED = ['✔️','🔥','🔒','💊','🔌','🪴','💧'];
+/* Оптичне вирівнювання ваги (А і Б): великі прямокутні символи на 15 % менші */
+const OPTICAL = { 'iphone':.85, 'laptopcomputer':.85, 'tv':.85, 'door.left.hand.closed':.85, 'window.vertical.closed':.85,
+  'refrigerator':.85, 'washer':.85, 'cooktop':.85, 'iphone.gen2':.85, 'iphone.gen3':.85, 'smartphone':.85, 'macbook':.85,
+  'display':.85, 'play.tv':.85, 'door.left.hand.open':.85, 'door.french.closed':.85, 'window.casement':.85, 'window.horizontal.closed':.85,
+  'stove':.85, 'oven':.85, 'dishwasher':.85, 'door.garage.closed':.85, 'air.conditioner.horizontal':.85, 'heater.vertical':.85 };
+
+/* Повна відповідність для старих записів */
+const FULLMAP = [
+  ['✔️','checkmark','Позначка'],['🔥','flame','Вогонь'],['🔒','lock','Замок'],['💊','pill','Ліки'],['🔌','powerplug','Живлення'],['🪴','leaf','Рослина'],['💧','drop','Крапля'],
+  ['🏠','house','Дім'],['🔑','key','Ключ'],['🚪','door.left.hand.closed','Двері'],['🪟','window.vertical.closed','Вікно'],['💡','lightbulb','Лампочка'],['🛁','bathtub','Ванна'],['🚿','shower','Душ'],['🧺','washer','Прання'],['🧹','custom.broom','Віник (власний значок)'],['🗑️','trash','Смітник'],['🛏️','bed.double','Ліжко'],
+  ['🍳','frying.pan','Сковорідка'],['☕','cup.and.saucer','Кава'],['🫖','custom.kettle','Чайник (власний значок)'],['🧊','snowflake','Лід'],['🍽️','fork.knife','Їжа'],['🥛','cart','Покупки (молоко прибрано)'],
+  ['📱','iphone','Телефон'],['💻','laptopcomputer','Ноутбук'],['🔋','battery.25','Заряд'],['📺','tv','Телевізор'],['🎧','headphones','Навушники'],['📷','camera','Фотоапарат'],
+  ['🦷','custom.tooth','Зуб (власний значок)'],['🏃','figure.run','Біг'],['🧘','figure.mind.and.body','Медитація'],['😴','moon.zzz','Сон'],['🩺','stethoscope','Стетоскоп'],['🍩','custom.donut','Пончик (власний значок)'],
+  ['🌵','leaf','Рослина (кактус прибрано)'],['🌻','camera.macro','Квітка'],['🐕','dog','Собака'],['🐈','cat','Кіт'],['🐟','fish','Риба'],['🐦','bird','Пташка'],
+  ['📅','calendar','Календар'],['⏰','alarm','Будильник'],['🔔','bell','Дзвоник'],['📦','shippingbox','Посилка'],['💸','banknote','Гроші'],['🚗','car','Автомобіль'],['🚲','bicycle','Велосипед'],['✉️','envelope','Лист'],['🛒','cart','Покупки']
+];
+
+/* Перемикачі для списку */
+const ROWS = [
+  { name:'Газ горить',       tone:'amber', on:true,  sym:'flame',                 emo:'🔥', status:'Увімкнено сьогодні о&nbsp;18:42' },
+  { name:'Полила квіти',     tone:'mint',  on:false, sym:'leaf',                  emo:'🪴', status:'Вимкнено вчора о&nbsp;09:15' },
+  { name:'Двері зачинені',   tone:'sky',   on:true,  sym:'door.left.hand.closed', emo:'🚪', status:'Увімкнено сьогодні о&nbsp;08:03' },
+  { name:'Ліки',             tone:'lilac', on:false, sym:'pill',                  emo:'💊', status:'Вимкнено сьогодні об&nbsp;11:20' },
+  { name:'Зарядити телефон', tone:'coral', on:false, sym:'powerplug',             emo:'🔌', status:'Ще не перемикали' },
+  { name:'Зробила вправи',   tone:'pink',  on:false, sym:'checkmark',             emo:'✔️', status:'Вимкнено вчора о&nbsp;21:30' }
+];
+
+const VARIANTS = {
+  NOW: { id:'NOW', kind:'emoji', label:'Зараз' },
+  A:   { id:'A',   kind:'sym',   label:'А' },
+  B:   { id:'B',   kind:'sym',   label:'Б' },
+  V:   { id:'V',   kind:'emoji', label:'В' }
+};
+
+/* ---------- Будівельні блоки ---------- */
+const sym = (name, px, color) =>
+  `<span class="sym" style="--s:url(symbols/${resolve(name)}.png);font-size:${px.toFixed(1)}px;color:${color}"></span>`;
+
+function glyph(v, icon, px, color) {
+  if (v.kind === 'emoji') {
+    const sat = v.id === 'V' ? 'filter:saturate(.8);' : '';
+    return `<span class="emo" style="font-size:${px.toFixed(1)}px;${sat}">${icon.emo}</span>`;
+  }
+  return sym(icon.sym, px * (OPTICAL[icon.sym] || 1), color);
+}
+
+/* Колір символу: на кольоровому тлі (вибрана комірка, увімкнена картка) — onTone */
+function symColor(v, tone, theme, onTone) {
+  if (onTone) return ON_TONE;
+  if (v.id === 'B') return theme === 'light' ? DEEP[tone] : TONES[tone];
+  return T[theme].ink;
+}
+
+function bubble(v, icon, tone, theme, on, size) {
+  let bg;
+  if (on) bg = BUBBLE_ON_TONE;
+  else if (v.id === 'B') bg = PASTEL[theme][tone];
+  else if (v.id === 'V') bg = EMOJI_DISC[theme];
+  else bg = T[theme].bubble;
+  const k = v.kind === 'emoji' ? (v.id === 'V' ? .46 : .5) : .46;
+  /* Б: на білому кружечку увімкненої картки — темний відтінок кольору перемикача */
+  const color = on && v.id === 'B' ? DEEP[tone] : symColor(v, tone, theme, on);
+  return `<div class="bub" style="width:${size}px;height:${size}px;background:${bg}">${glyph(v, icon, size * k, color)}</div>`;
+}
+
+/* icon === null — комірка «…» */
+function cell(v, icon, tone, theme, selected, h, compact) {
+  const t = T[theme];
+  const bg = selected ? TONES[tone] : t.surface;
+  const ring = selected ? `box-shadow:inset 0 0 0 2px ${t.ink};` : '';
+  let inner;
+  if (!icon) {
+    inner = sym('ellipsis', 20, t.muted);
+  } else if (v.kind === 'emoji') {
+    if (v.id === 'V') {
+      const d = compact ? 38 : 42;
+      inner = `<div class="bub" style="width:${d}px;height:${d}px;background:${selected ? BUBBLE_ON_TONE : EMOJI_DISC[theme]}">${glyph(v, icon, d * .54)}</div>`;
+    } else inner = glyph(v, icon, compact ? 26 : 28);
+  } else {
+    inner = glyph(v, icon, compact ? 23 : 25, symColor(v, tone, theme, selected));
+  }
+  return `<div class="cell" style="height:${h}px;background:${bg};${ring}">${inner}</div>`;
+}
+
+function lamp(on, large, theme) {
+  const w = large ? 64 : 52, h = large ? 40 : 32, i = large ? 4 : 3;
+  return `<div class="lamp" style="width:${w}px;height:${h}px;padding:${i}px;background:${on ? ON_TONE : T[theme].track};justify-content:${on ? 'flex-end' : 'flex-start'}"><div style="width:${h - 2*i}px;height:${h - 2*i}px"></div></div>`;
+}
+
+function statusBar(theme) {
+  return `<div class="sb" style="color:${T[theme].ink}"><span>9:41</span><span class="dots"><i></i><b></b></span></div>`;
+}
+
+function phone(theme, inner, caption) {
+  return `<figure class="ph"><div class="phone"><div class="screen" style="background:${T[theme].bg};color:${T[theme].ink}">${statusBar(theme)}${inner}</div></div><figcaption>${caption}</figcaption></figure>`;
+}
+
+function row(v, r, theme) {
+  const t = T[theme];
+  const bg = r.on ? TONES[r.tone] : t.surface;
+  return `<div class="card" style="background:${bg}">
+    ${bubble(v, r, r.tone, theme, r.on, 48)}
+    <div class="ctext"><div class="nm" style="color:${r.on ? ON_TONE : t.ink}">${r.name}</div>
+    <div class="st" style="color:${r.on ? 'rgba(22,24,29,.8)' : t.muted}">${r.status}</div></div>
+    ${lamp(r.on, false, theme)}</div>`;
+}
+
+function featuredIcons(v) {
+  return v.kind === 'emoji' ? EMO_FEATURED.map(e => ({ emo:e })) : SYM_FEATURED.map(s => ({ sym:s }));
+}
+function sections(v) {
+  return v.kind === 'emoji'
+    ? EMO_SECTIONS.map(([title, list]) => [title, list.map(e => ({ emo:e }))])
+    : SYM_SECTIONS.map(([title, list]) => [title, list.map(([s]) => ({ sym:s }))]);
+}
+const same = (a, b) => !!b && (a.sym ? a.sym === b.sym : a.emo === b.emo);
+
+/* 7 основних + восьма комірка: «…» або вибраний неосновний значок */
+function iconGrid(v, tone, theme, selected) {
+  const feat = featuredIcons(v);
+  const selIsFeatured = feat.some(i => same(i, selected));
+  let html = feat.map(i => cell(v, i, tone, theme, same(i, selected), 56)).join('');
+  html += selIsFeatured ? cell(v, null, tone, theme, false, 56) : cell(v, selected, tone, theme, true, 56);
+  return `<div class="grid4">${html}</div>`;
+}
+
+/* ---------- Екрани ---------- */
+function screenList(v, theme) {
+  const t = T[theme];
+  const onCount = ROWS.filter(r => r.on).length;
+  return `<div class="hdr">
+      <div class="hrow"><div>
+        <div class="caps" style="color:${t.muted}">середа, 9 грудня</div>
+        <div class="big" style="color:${t.ink}">Перемикачі</div>
+        <div class="cnt" style="color:${t.muted}">Увімкнено ${onCount}&nbsp;з&nbsp;${ROWS.length}</div>
+      </div>
+      <div class="round44" style="background:${t.ink}">${sym('plus', 20, t.bg)}</div></div>
+    </div>
+    <div class="list">${ROWS.map(r => row(v, r, theme)).join('')}</div>`;
+}
+
+function screenSwitch(v, theme) {
+  const t = T[theme];
+  const r = ROWS[0];
+  const tone = r.tone;
+  const titleIcon = v.kind === 'emoji' ? `${r.emo}&nbsp;` : '';
+  const tonesHtml = TONE_ORDER.map(k => k === tone
+    ? `<div class="tone" style="box-shadow:inset 0 0 0 3px ${t.ink}"><div style="position:absolute;inset:7px;border-radius:50%;background:${TONES[k]}"></div></div>`
+    : `<div class="tone" style="background:${TONES[k]}"></div>`).join('');
+  return `<div class="navbar"><div class="round44" style="background:${t.surface}">${sym('chevron.left', 18, t.ink)}</div></div>
+    <div class="hero" style="background:${TONES[tone]}">
+      <div class="top">${bubble(v, r, tone, theme, true, 56)}${lamp(true, true, theme)}</div>
+      <div class="title" style="color:${ON_TONE}">${r.name}&nbsp;${sym('pencil', 20, 'rgba(22,24,29,.8)')}</div>
+      <div class="sub" style="color:rgba(22,24,29,.8)">${r.status}</div>
+      <div class="note" style="color:rgba(22,24,29,.6)">Додати примітку</div>
+    </div>
+    <div class="pad16">
+      <div class="sec"><div class="caps" style="color:${t.muted}">Колір</div><div class="tones">${tonesHtml}</div></div>
+      <div class="sec"><div class="caps" style="color:${t.muted}">Значок</div>${iconGrid(v, tone, theme, r)}</div>
+      <div class="sec"><div class="caps" style="color:${t.muted}">Нагадування</div>
+        <div class="panel" style="background:${t.surface}">
+          <div class="rrow" style="color:${t.ink}">${sym('bell', 18, t.muted)}<span style="flex:1">Через 30&nbsp;хв, коли увімкнено · 2&nbsp;рази кожні 10&nbsp;хв</span>${sym('chevron.right', 13, t.muted)}</div>
+          <div style="height:1px;background:${t.line};margin-left:16px"></div>
+          <div class="rrow" style="color:${t.ink}">${sym('plus', 18, t.ink)}<span>Додати нагадування</span></div>
+        </div>
+      </div>
+      <div class="annot" style="border-color:${t.muted};color:${t.muted}">
+        <div class="caps">Фрагмент вікна нагадування</div>
+        <div class="summary" style="background:${TONES[tone]}">${bubble(v, r, tone, theme, true, 40)}<span>Нагадаю через 30&nbsp;хв, якщо досі увімкнено, а далі ще 2&nbsp;рази кожні 10&nbsp;хв.</span></div>
+        <div class="preview" style="color:${t.muted}">Сповіщення: ${titleIcon}${r.name} · Увімкнено вже 30&nbsp;хв</div>
+      </div>
+      <div style="height:32px"></div>
+    </div>`;
+}
+
+function screenAll(v, theme) {
+  const t = T[theme];
+  const selected = ROWS[0];
+  const secs = sections(v).map(([title, list]) => `
+    <div style="margin-top:20px"><div class="caps" style="color:${t.muted};padding:0 4px;margin-bottom:8px">${title}</div>
+    <div class="grid6">${list.map(i => cell(v, i, 'amber', theme, same(i, selected), 52, true)).join('')}</div></div>`).join('');
+  return `<div style="padding:0 16px 24px">
+    <div style="height:44px;display:flex;align-items:center;font-size:17px;font-weight:500;color:${t.ink}">Скасувати</div>
+    <div style="font-size:28px;font-weight:700;padding:0 4px;color:${t.ink}">Усі значки</div>
+    ${secs}</div>`;
+}
+
+/* ---------- Смуги під телефонами ---------- */
+function notifStrip(v) {
+  const r = ROWS[0];
+  const title = (v.kind === 'emoji' ? r.emo + ' ' : '') + r.name;
+  const one = (theme) => {
+    const dark = theme === 'dark';
+    return `<div class="wall ${dark ? 'dark' : ''}"><div class="notif" style="background:${dark ? 'rgba(40,42,48,.86)' : 'rgba(250,250,252,.86)'};color:${dark ? '#F4F5F7' : '#16181D'}">
+      <div class="appi"><i></i></div>
+      <div style="flex:1"><div class="meta"><span>Switcher</span><span>зараз</span></div>
+      <div class="t">${title}</div><div class="b">Увімкнено вже 30&nbsp;хв</div></div></div></div>`;
+  };
+  const note = v.kind === 'emoji'
+    ? 'Як зараз: емодзі — частина заголовка.'
+    : 'Погоджено: значка в сповіщенні немає — заголовок лише з назви; значок застосунку стоїть ліворуч і так.';
+  return `<div class="strip"><h4>Сповіщення</h4><p class="muted" style="margin:0 0 10px;font-size:13px;max-width:760px">${note}</p><div class="duo">${one('light')}${one('dark')}</div></div>`;
+}
+
+function rowsStrip(v) {
+  const extra = [
+    { name:'Полила квіти', tone:'mint', on:true, sym:'leaf', emo:'🪴', status:'Увімкнено сьогодні о&nbsp;07:30' },
+    { name:'Ліки', tone:'lilac', on:true, sym:'pill', emo:'💊', status:'Увімкнено сьогодні об&nbsp;11:20' },
+    { name:'Зарядити телефон', tone:'coral', on:true, sym:'powerplug', emo:'🔌', status:'Увімкнено сьогодні о&nbsp;23:05' }
+  ];
+  const one = (theme) => `<div class="mini" style="background:${T[theme].bg};display:flex;flex-direction:column;gap:10px">${extra.map(r => row(v, r, theme)).join('')}</div>`;
+  return `<div class="strip"><h4>Ті самі перемикачі увімкненими (м'ята, бузок, корал)</h4><div class="duo">${one('light')}${one('dark')}</div></div>`;
+}
+
+function eighthStrip(v) {
+  const sel = v.kind === 'emoji' ? { emo:'🐈' } : { sym:'cat' };
+  const one = (theme) => `<div class="mini" style="background:${T[theme].bg}">${iconGrid(v, 'sky', theme, sel)}</div>`;
+  return `<div class="strip"><h4>Восьма комірка: вибрано неосновний значок («Кіт», колір «Небо»)</h4><div class="duo">${one('light')}${one('dark')}</div></div>`;
+}
+
+function candidatesStrip(v) {
+  const groups = [
+    ['Телефон', 'iphone', ['iphone.gen2','iphone.gen3','smartphone*']],
+    ['Ноутбук', 'laptopcomputer', ['macbook*','display']],
+    ['Телевізор', 'tv', ['play.tv','display']],
+    ['Двері', 'door.left.hand.closed', ['door.left.hand.open','door.french.closed']],
+    ['Вікно', 'window.vertical.closed', ['window.casement','window.horizontal.closed']],
+    ['Живлення', 'powerplug', ['poweroutlet.type.f*']],
+    ['Заряд', 'battery.25', ['battery.100','battery.100.bolt']],
+    ['Гроші', 'banknote', ['hryvniasign']]
+  ];
+  const one = (theme) => {
+    const t = T[theme];
+    const c = (name, main) => {
+      const clean = name.replace('*', '');
+      return `<div><div class="cell" style="background:${t.surface};${main ? `box-shadow:inset 0 0 0 2px ${t.ink};` : ''}">${sym(clean, 25 * (OPTICAL[clean] || 1), symColor(v, 'amber', theme, false))}</div><div class="cap" style="color:${t.muted}">${name}</div></div>`;
+    };
+    return `<div class="mini" style="background:${t.bg};width:auto"><div class="cand">${groups.map(([label, main, alts]) =>
+      `<div class="lbl" style="color:${t.ink}">${label}</div>${c(main, true)}${alts.map(a => c(a, false)).join('')}${'<div></div>'.repeat(3 - alts.length)}`).join('')}</div></div>`;
+  };
+  return `<div class="strip"><h4>Запасні кандидати для «важких» значків</h4>
+    <p class="muted" style="margin:0 0 10px;font-size:13px;max-width:860px">Обведено — те, що в макеті. Якщо після відмальовки основний виглядає важким або незрозумілим, вибрати сусіда праворуч. Зірочка — версію iOS ще перевірити (має бути не новіша за 18). <code>hryvniasign</code> — знак гривні замість купюри, якщо «Гроші» мають бути саме про оплату.</p>
+    <div class="duo">${one('light')}${one('dark')}</div></div>`;
+}
+
+function weightStrip(v) {
+  const list = ['checkmark','flame','lock','pill','powerplug','leaf','drop','iphone','laptopcomputer','tv','door.left.hand.closed','window.vertical.closed','refrigerator'];
+  const one = (theme, scaled) => {
+    const t = T[theme];
+    return `<div class="weightrow">${list.map(n => `<div class="cell" style="background:${t.surface}">${sym(n, 25 * (scaled ? (OPTICAL[n] || 1) : 1), symColor(v, 'amber', theme, false))}</div>`).join('')}</div>`;
+  };
+  return `<div class="strip"><h4>Вирівнювання ваги</h4>
+    <p class="muted" style="margin:0 0 10px;font-size:13px">Верхній ряд — усі одного розміру; нижній — прямокутні на 15 % менші (як у макеті).</p>
+    <div class="mini" style="background:${T.light.bg};width:auto;display:flex;flex-direction:column;gap:8px">${one('light', false)}${one('light', true)}</div>
+    <div class="mini" style="background:${T.dark.bg};width:auto;display:flex;flex-direction:column;gap:8px;margin-top:10px">${one('dark', false)}${one('dark', true)}</div></div>`;
+}
+
+function twoLayerStrip() {
+  /* Б2: заливка кольором (X.fill) під контуром (X) */
+  const list = [['checkmark', null],['flame','flame.fill'],['lock','lock.fill'],['pill','pill.fill'],['powerplug','powerplug.fill'],['leaf','leaf.fill'],['drop','drop.fill']];
+  const one = (theme, tone) => {
+    const t = T[theme];
+    return `<div class="weightrow">${list.map(([o, f]) => `<div class="cell" style="background:${t.surface};position:relative">
+      ${f ? `<span style="position:absolute;display:grid;place-items:center;inset:0">${sym(f, 25, TONES[tone])}</span>` : ''}
+      <span style="position:relative">${sym(o, 25, t.ink)}</span></div>`).join('')}</div>`;
+  };
+  return `<div class="strip"><h4>Б2 — двошаровий підваріант: заливка кольором + контур</h4>
+    <p class="muted" style="margin:0 0 10px;font-size:13px;max-width:760px">Два символи один на одному: <code>flame.fill</code> кольором перемикача, зверху <code>flame</code> кольором тексту (так само працює режим palette). У галочки варіанта <code>.fill</code> немає — вона лишається порожньою. Без заливки лишилися б і двері, телефон, ноутбук, «Їжа», стетоскоп, біг, велосипед.</p>
+    <div class="mini" style="background:${T.light.bg};width:auto;display:flex;flex-direction:column;gap:8px">${one('light','amber')}${one('light','sky')}</div>
+    <div class="mini" style="background:${T.dark.bg};width:auto;display:flex;flex-direction:column;gap:8px;margin-top:10px">${one('dark','amber')}${one('dark','sky')}</div></div>`;
+}
+
+/* Власні значки: по 3 начерки поруч зі справжніми символами, кольори варіанта Б; вибраний обведено */
+function customStrip() {
+  const sizes = [20, 28, 48];
+  const one = (theme) => {
+    const t = T[theme];
+    let html = '';
+    for (const [key, title, caps, refs, tone] of CUSTOM) {
+      const letters = ['a','b','c'];
+      const names = letters.map(l => `custom.${key}.${l}`).concat(refs);
+      const pickIdx = letters.indexOf(CHOSEN[key]);
+      const cls = (i) => (i === 3 ? ' sep' : '') + (i === pickIdx ? ' pick' : '');
+      const color = theme === 'light' ? DEEP[tone] : TONES[tone];
+      html += `<div class="dt" style="color:${t.ink}">${title}</div>`
+        + caps.map((c, i) => `<div class="dh" style="color:${t.ink}">${c}${i === pickIdx ? '<br><span class="chosen">вибрано</span>' : ''}</div>`).join('')
+        + refs.map((r, i) => `<div class="dh${i === 0 ? ' sep' : ''}" style="color:${t.muted}">${r}</div>`).join('');
+      for (const s of sizes) {
+        const d = Math.round(s / .46);
+        html += `<div class="dl" style="color:${t.muted}">${s}&nbsp;pt</div>` + names.map((n, i) =>
+          `<div class="dc${cls(i)}"><div class="bub" style="width:${d}px;height:${d}px;background:${PASTEL[theme][tone]}">${sym(n, s, color)}</div></div>`).join('');
+      }
+      html += `<div class="dl" style="color:${t.muted}">увімкнено</div>` + names.map((n, i) =>
+        `<div class="dc${cls(i)}"><div class="dcard" style="background:${TONES[tone]}"><div class="bub" style="width:48px;height:48px;background:${BUBBLE_ON_TONE}">${sym(n, 22, DEEP[tone])}</div></div></div>`).join('');
+    }
+    return `<div class="mini" style="background:${t.bg};width:auto"><div class="dgrid">${html}</div></div>`;
+  };
+  const picks = CUSTOM.map(([key, title]) => `<span><b>${title}</b>${['a','b','c'].map(l =>
+    `<button data-draft="${key}:${l}" class="${DRAFT[key] === l ? 'on' : ''}">${l}${CHOSEN[key] === l ? ' ✓' : ''}</button>`).join('')}</span>`).join('');
+  return `<div class="strip" id="custom"><h4>Власні значки: начерки (пончик, чайник, зуб, віник)</h4>
+    <p class="muted" style="margin:0 0 10px;font-size:13px;max-width:900px">Вибрано 9 грудня: пончик c, чайник b, зуб b, віник c (обведено зеленим) — саме вони стоять у телефонах А і Б. Ліворуч від пунктирної лінії — три начерки (a, b, c), праворуч — справжні SF Symbols тієї ж теми для порівняння товщини лінії й розміру. Кегль 20, 28 і 48&nbsp;pt на блідому кружечку; останній ряд — увімкнена картка (22&nbsp;pt, як у списку).</p>
+    <div class="picks"><span class="muted">У телефонах вище показати (✓ — вибрано):</span>${picks}</div>
+    <div class="duo">${one('light')}${one('dark')}</div></div>`;
+}
+
+/* ---------- Збирання ---------- */
+function phonesFor(v) {
+  const L = v.label;
+  return [
+    phone('light', screenList(v, 'light'), `${L} · Список · світла`),
+    phone('dark',  screenList(v, 'dark'),  `${L} · Список · темна`),
+    phone('light', screenSwitch(v, 'light'), `${L} · Екран перемикача · світла`),
+    phone('dark',  screenSwitch(v, 'dark'),  `${L} · Екран перемикача · темна`),
+    phone('light', screenAll(v, 'light'), `${L} · Усі значки · світла (прокрутка)`),
+    phone('dark',  screenAll(v, 'dark'),  `${L} · Усі значки · темна (прокрутка)`)
+  ].join('');
+}
+
+function renderAll() {
+  document.getElementById('now-phones').innerHTML = [
+    phone('light', screenList(VARIANTS.NOW, 'light'), 'Зараз · Список · світла'),
+    phone('dark',  screenList(VARIANTS.NOW, 'dark'),  'Зараз · Список · темна'),
+    phone('dark',  screenSwitch(VARIANTS.NOW, 'dark'), 'Зараз · Екран перемикача · темна')
+  ].join('');
+
+  for (const id of ['A', 'B', 'V']) {
+    const v = VARIANTS[id];
+    document.getElementById(id + '-phones').innerHTML = phonesFor(v);
+    let strips = notifStrip(v) + rowsStrip(v) + eighthStrip(v);
+    if (id === 'A') strips += weightStrip(v) + candidatesStrip(v);
+    if (id === 'B') strips += customStrip() + twoLayerStrip();
+    document.getElementById(id + '-strips').innerHTML = strips;
+  }
+
+  document.getElementById('fullmap').innerHTML =
+    '<tr><th>Емодзі (зараз у базі)</th><th>Символ</th><th></th><th>Назва для VoiceOver</th></tr>' +
+    FULLMAP.map(([e, s, title]) => `<tr><td><span class="emo">${e}</span></td><td><code>${s}</code></td><td>${sym(s, 22, '#16181D')}</td><td>${title}</td></tr>`).join('');
+}
+renderAll();
+
+/* Вибір начерку власного значка — перемальовує телефони А і Б */
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-draft]');
+  if (!b) return;
+  const [key, letter] = b.dataset.draft.split(':');
+  DRAFT[key] = letter;
+  renderAll();
+});
+
+/* Масштаб телефонів */
+document.querySelectorAll('.toolbar button').forEach(b => b.addEventListener('click', () => {
+  document.documentElement.style.setProperty('--z', b.dataset.z);
+  document.querySelectorAll('.toolbar button').forEach(x => x.classList.toggle('on', x === b));
+}));
+</script>

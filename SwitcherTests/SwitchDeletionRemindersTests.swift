@@ -47,8 +47,8 @@ struct SwitchDeletionRemindersTests {
     }
 
     @Test func deleteRemovesSwitchAndOnlyItsReminders() async throws {
-        let gas = makeSwitch("Газ горить", icon: "🔥")
-        let iron = makeSwitch("Праска", icon: "🔌")
+        let gas = makeSwitch("Газ горить", icon: "flame")
+        let iron = makeSwitch("Праска", icon: "powerplug")
         try context.save()
         await service.start()
         center.delivered = delivered(for: gas) + delivered(for: iron)
@@ -58,13 +58,13 @@ struct SwitchDeletionRemindersTests {
         await SwitchDeletion.delete(gas, from: context, reminders: service).value
 
         #expect(try context.fetch(FetchDescriptor<SwitchItem>()).map(\.name) == ["Праска"])
-        #expect(center.pending.map(\.content.title) == ["🔌 Праска"])
+        #expect(center.pending.map(\.content.title) == ["Праска"])
         #expect(center.delivered.map(\.identifier) == ironDelivered)
     }
 
     // Без служби нагадувань (наприклад, у превʼю) перемикач однаково видаляється.
     @Test func deleteWithoutReminderServiceStillDeletesSwitch() async throws {
-        let gas = makeSwitch("Газ горить", icon: "🔥")
+        let gas = makeSwitch("Газ горить", icon: "flame")
         try context.save()
 
         await SwitchDeletion.delete(gas, from: context, reminders: nil).value

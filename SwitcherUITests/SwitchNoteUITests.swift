@@ -352,35 +352,35 @@ final class SwitchNoteUITests: XCTestCase {
     /// поле закрилося, примітку збережено.
     ///
     /// З екранною клавіатурою (iPhone 15 Pro, iPhone 17e) перший ряд значків видно над клавіатурою, але
-    /// його нижня половина — разом із самим емодзі 🔥 — лежить під смугою панелі «Готово» на всю ширину
-    /// екрана. Смуга прозора (видно лише капсулу «Готово»), тож користувачка бачить 🔥 і натискає саме на нього.
+    /// його нижня половина — разом із самим значком «Вогонь» — лежить під смугою панелі «Готово» на всю ширину
+    /// екрана. Смуга прозора (видно лише капсулу «Готово»), тож користувачка бачить значок і натискає саме на нього.
     @MainActor
     func testChoosingIconEndsNoteEditingAndSavesNote() throws {
         let app = XCUIApplication.launchedForTesting()
         let field = startNoteEditing("Після їжі", in: app)
 
-        // Новий перемикач — ✔️; 🔥 — інший значок.
-        let flame = app.buttons[AccessibilityID.iconOption("🔥")]
-        XCTAssertTrue(flame.waitForExistence(timeout: uiTimeout), "Немає кнопки значка 🔥")
-        XCTAssertFalse(flame.isSelected, "🔥 уже обрано — тест не перевірить зміну значка")
+        // Новий перемикач — «Позначка»; «Вогонь» (`flame`) — інший значок.
+        let flame = app.buttons[AccessibilityID.iconOption("flame")]
+        XCTAssertTrue(flame.waitForExistence(timeout: uiTimeout), "Немає кнопки значка «Вогонь»")
+        XCTAssertFalse(flame.isSelected, "«Вогонь» уже обрано — тест не перевірить зміну значка")
 
-        // Емодзі 🔥 (центр комірки) видно: воно вище за клавіатуру (низ панелі «Готово» — верх клавіатури
+        // Значок «Вогонь» (центр комірки) видно: воно вище за клавіатуру (низ панелі «Готово» — верх клавіатури
         // разом зі смугою підказок) і не під кнопкою «Готово».
         let done = app.noteKeyboardDoneButton
         XCTAssertTrue(done.waitForExistence(timeout: uiTimeout), "Немає кнопки «Готово» над клавіатурою")
-        XCTAssertLessThan(flame.frame.midY, done.frame.maxY, "Центр 🔥 \(flame.frame) під клавіатурою (низ «Готово» \(done.frame)) — користувачка його не бачить")
+        XCTAssertLessThan(flame.frame.midY, done.frame.maxY, "Центр «Вогонь» \(flame.frame) під клавіатурою (низ «Готово» \(done.frame)) — користувачка його не бачить")
         let flameCenter = CGPoint(x: flame.frame.midX, y: flame.frame.midY)
-        XCTAssertFalse(done.frame.contains(flameCenter), "Центр 🔥 \(flame.frame) під кнопкою «Готово» \(done.frame)")
+        XCTAssertFalse(done.frame.contains(flameCenter), "Центр «Вогонь» \(flame.frame) під кнопкою «Готово» \(done.frame)")
         // А от у прозорій смузі панелі — так: інакше натискання не перевіряє, що панель пропускає дотики.
-        XCTAssertGreaterThan(flame.frame.maxY, done.frame.minY, "🔥 \(flame.frame) вище за панель «Готово» \(done.frame) — тест не перевіряє прозорість панелі")
+        XCTAssertGreaterThan(flame.frame.maxY, done.frame.minY, "«Вогонь» \(flame.frame) вище за панель «Готово» \(done.frame) — тест не перевіряє прозорість панелі")
         let bar = app.toolbars.containing(.button, identifier: AccessibilityID.noteKeyboardDoneButton).firstMatch
         XCTAssertTrue(bar.exists, "Немає панелі з «Готово» над клавіатурою")
-        XCTAssertTrue(bar.frame.contains(flameCenter), "Центр 🔥 \(flame.frame) поза смугою панелі «Готово» \(bar.frame) — тест не перевіряє прозорість панелі")
+        XCTAssertTrue(bar.frame.contains(flameCenter), "Центр «Вогонь» \(flame.frame) поза смугою панелі «Готово» \(bar.frame) — тест не перевіряє прозорість панелі")
         flame.tap()
 
         XCTAssertTrue(
             waitForSelected(flame),
-            "Натискання на видиме над клавіатурою 🔥 \(flame.frame) не обрало значок: дотик забрала прозора панель «Готово» на всю ширину екрана"
+            "Натискання на видиме над клавіатурою «Вогонь» \(flame.frame) не обрало значок: дотик забрала прозора панель «Готово» на всю ширину екрана"
         )
         assertNoteSaved("Після їжі", field: field, in: app, after: "вибору значка")
     }

@@ -77,7 +77,7 @@ struct ReminderServiceTests {
     }
 
     @discardableResult
-    private func makeItem(_ name: String, icon: String = "🔥", isOn: Bool,
+    private func makeItem(_ name: String, icon: String = "flame", isOn: Bool,
                           createdAt: Date = TestClock.date(day: 1, hour: 9, minute: 0),
                           toggledAt: Date = TestClock.date(day: 11, hour: 8, minute: 0)) -> SwitchItem {
         let item = SwitchItem(name: name, icon: SwitchIcon(rawValue: icon)!, createdAt: createdAt)
@@ -160,7 +160,7 @@ struct ReminderServiceTests {
     @Test func startRepairsDuplicateUUIDsByCreationOrderBeforeScheduling() async throws {
         let shared = fixedUUID(7)
         // Вставлено в зворотному порядку: порядок має братися з `createdAt`, а не з порядку вставки.
-        let newer = makeItem("Праска", icon: "🔌", isOn: true, createdAt: TestClock.date(day: 3, hour: 9, minute: 0))
+        let newer = makeItem("Праска", icon: "powerplug", isOn: true, createdAt: TestClock.date(day: 3, hour: 9, minute: 0))
         let older = makeItem("Газ горить", isOn: true, createdAt: TestClock.date(day: 1, hour: 9, minute: 0))
         newer.uuid = shared
         older.uuid = shared
@@ -238,7 +238,7 @@ struct ReminderServiceTests {
         utc.timeZone = TimeZone(identifier: "UTC")!
         let toggled = utc.date(from: DateComponents(year: 2026, month: 10, day: 31, hour: 12))!
         clock.now = toggled.addingTimeInterval(30 * 60)
-        let flowers = makeItem("Полила квіти", icon: "🪴", isOn: false, createdAt: toggled.addingTimeInterval(-86_400))
+        let flowers = makeItem("Полила квіти", icon: "leaf", isOn: false, createdAt: toggled.addingTimeInterval(-86_400))
         flowers.setOn(true, at: toggled.addingTimeInterval(-60))
         flowers.setOn(false, at: toggled)
         let rule = addRule(to: flowers, .always, 1, .days, repeats: false)
@@ -261,7 +261,7 @@ struct ReminderServiceTests {
         let gas = makeItem("Газ горить", isOn: true)
         addRule(to: gas, .on, 30, .minutes, repeats: true)
         addRule(to: gas, .off, 2, .hours, repeats: false)
-        let iron = makeItem("Праска", icon: "🔌", isOn: true)
+        let iron = makeItem("Праска", icon: "powerplug", isOn: true)
         addRule(to: iron, .on, 1, .hours, repeats: false)
         try context.save()
         await service.start()

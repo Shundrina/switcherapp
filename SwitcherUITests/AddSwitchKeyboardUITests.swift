@@ -61,7 +61,7 @@ final class AddSwitchKeyboardUITests: XCTestCase {
         XCTAssertFalse(app.row(named: name).exists, "Перемикач «\(name)» створився, хоча «Додати» не натискали")
     }
 
-    /// Ввели назву, «Готово» → екран лишився → обрали колір «Корал» і значок 🔥 →
+    /// Ввели назву, «Готово» → екран лишився → обрали колір «Корал» і значок «Вогонь» (`flame`) →
     /// «Додати» → рядок у списку, а на екрані перемикача обрано саме ці колір і значок.
     @MainActor
     func testSwitchIsCreatedByAddButtonAfterChoosingColorAndIcon() throws {
@@ -72,11 +72,11 @@ final class AddSwitchKeyboardUITests: XCTestCase {
         typeName(name, into: field, in: app)
         pressDone(on: field, in: app, step: "«Готово»")
 
-        // За замовчуванням — бурштиновий колір і ✔️ (див. IconPickerUITests); «Корал» і 🔥 — інші.
+        // За замовчуванням — бурштиновий колір і «Позначка» (див. IconPickerUITests); «Корал» і «Вогонь» — інші.
         let coral = app.buttons[AccessibilityID.toneOption("coral")]
-        let flame = app.buttons[AccessibilityID.iconOption("🔥")]
+        let flame = app.buttons[AccessibilityID.iconOption("flame")]
         choose(coral, what: "колір «Корал»")
-        choose(flame, what: "значок 🔥")
+        choose(flame, what: "значок «Вогонь»")
 
         let save = app.buttons[AccessibilityID.addSwitchSaveButton]
         XCTAssertTrue(save.waitForExistence(timeout: uiTimeout), "Немає кнопки «Додати»")
@@ -86,7 +86,7 @@ final class AddSwitchKeyboardUITests: XCTestCase {
 
         app.openSwitch(named: name)
         XCTAssertTrue(waitForSelected(coral), "На екрані перемикача не обрано колір «Корал»")
-        XCTAssertTrue(waitForSelected(flame), "На екрані перемикача не обрано значок 🔥")
+        XCTAssertTrue(waitForSelected(flame), "На екрані перемикача не обрано значок «Вогонь»")
     }
 
     // MARK: - Допоміжне

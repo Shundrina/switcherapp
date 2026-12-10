@@ -35,7 +35,7 @@ struct ReminderRepeatDaysElapsedTests {
 
     /// Газ, востаннє перемкнутий 11 листопада о 08:00.
     private func gas(_ rule: ReminderRuleSnapshot) -> ReminderSwitchSnapshot {
-        ReminderSwitchSnapshot(id: gasID, name: "Газ горить", icon: SwitchIcon(rawValue: "🔥")!, isOn: true,
+        ReminderSwitchSnapshot(id: gasID, name: "Газ горить", isOn: true,
                                createdAt: nov(1, 9, 0), lastToggledAt: nov(11, 8, 0), rules: [rule])
     }
 

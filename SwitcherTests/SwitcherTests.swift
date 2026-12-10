@@ -93,17 +93,17 @@ struct SwitchItemTests {
     }
 
     @Test func iconAndToneAreStoredAsRawValues() throws {
-        let flame = try #require(SwitchIcon(rawValue: "🔥"))
-        let lock = try #require(SwitchIcon(rawValue: "🔒"))
+        let flame = try #require(SwitchIcon(rawValue: "flame"))
+        let lock = try #require(SwitchIcon(rawValue: "lock"))
         let item = SwitchItem(name: "Газ горить", icon: flame, tone: .coral)
         context.insert(item)
-        #expect(item.iconRaw == "🔥")
+        #expect(item.iconRaw == "flame")
         #expect(item.toneRaw == "coral")
 
         item.icon = lock
         item.tone = .sky
 
-        #expect(item.iconRaw == "🔒")
+        #expect(item.iconRaw == "lock")
         #expect(item.toneRaw == "sky")
     }
 

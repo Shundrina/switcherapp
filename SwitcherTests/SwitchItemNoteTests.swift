@@ -87,7 +87,7 @@ struct SwitchItemNoteTests {
             TestClock.date(day: 9, hour: 12, minute: 45),
             TestClock.date(day: 10, hour: 23, minute: 59)
         ]
-        let flame = try #require(SwitchIcon(rawValue: "🔥"))
+        let flame = try #require(SwitchIcon(rawValue: "flame"))
         let item = SwitchItem(name: "Газ горить", icon: flame, tone: .coral, createdAt: createdAt)
         context.insert(item)
         for (index, date) in toggles.enumerated() {

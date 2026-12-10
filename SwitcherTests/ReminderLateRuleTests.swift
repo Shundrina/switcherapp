@@ -21,11 +21,10 @@ private func kyiv(_ month: Int, _ day: Int, _ hour: Int, _ minute: Int, _ second
 struct ReminderLateRuleTests {
     let calendar = TestClock.calendar
     let switchID = fixedUUID(100)
-    static let flame = SwitchIcon(rawValue: "🔥")!
 
     private func snapshot(isOn: Bool, lastToggledAt: Date, _ rule: ReminderRuleSnapshot) -> ReminderSwitchSnapshot {
         ReminderSwitchSnapshot(
-            id: switchID, name: "Газ горить", icon: Self.flame, isOn: isOn,
+            id: switchID, name: "Газ горить", isOn: isOn,
             createdAt: kyiv(1, 1, 9, 0), lastToggledAt: lastToggledAt, rules: [rule]
         )
     }
@@ -51,7 +50,7 @@ struct ReminderLateRuleTests {
 
         #expect(result.map(\.date) == [kyiv(11, 6, 12, 1)])
         #expect(result.map(\.body) == ["Не перемикали вже 5 днів"])
-        #expect(result.map(\.title) == ["🔥 Газ горить"])
+        #expect(result.map(\.title) == ["Газ горить"])
         #expect(result.map(\.payload) == [ReminderPayload(switchID: switchID, wasOn: false)])
     }
 

@@ -403,10 +403,10 @@ extension XCTestCase {
         XCTAssertTrue(waitForSelected(option), "Натискання не обрало колір \(tone)", file: file, line: line)
     }
 
-    /// На відкритому екрані перемикача вибирає значок `emoji` з основних (комірка сітки `iconOption`).
+    /// На відкритому екрані перемикача вибирає значок `symbol` (назва символу) з основних (комірка сітки `iconOption`).
     @MainActor
-    func selectIcon(_ emoji: String, onSwitchScreenOf app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
-        let option = app.buttons[AccessibilityID.iconOption(emoji)]
+    func selectIcon(_ symbol: String, onSwitchScreenOf app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        let option = app.buttons[AccessibilityID.iconOption(symbol)]
         // Сітка значків з'являється в дереві доступності, лише коли її видно: на великому шрифті — після прокрутки.
         let window = app.windows.element(boundBy: 0)
         let edge = window.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: window.frame.maxX - 8, dy: window.frame.height * 0.7))
@@ -414,10 +414,10 @@ extension XCTestCase {
             edge.press(forDuration: 0.05, thenDragTo: edge.withOffset(CGVector(dx: 0, dy: -window.frame.height * 0.25)),
                        withVelocity: .default, thenHoldForDuration: 0.05)
         }
-        XCTAssertTrue(option.waitForExistence(timeout: uiTimeout), "Немає значка \(emoji) на екрані перемикача", file: file, line: line)
+        XCTAssertTrue(option.waitForExistence(timeout: uiTimeout), "Немає значка \(symbol) на екрані перемикача", file: file, line: line)
         reveal(option, below: switchScreenTop(in: app), in: app, file: file, line: line)
         option.tap()
-        XCTAssertTrue(waitForSelected(option), "Натискання не обрало значок \(emoji)", file: file, line: line)
+        XCTAssertTrue(waitForSelected(option), "Натискання не обрало значок \(symbol)", file: file, line: line)
     }
 }
 

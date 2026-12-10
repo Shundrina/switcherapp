@@ -77,8 +77,6 @@ struct ReminderAtTimePlannerTests {
     /// Давнє перемикання (01.01.2026): повторів жодного збігу в тестах не глушить.
     let longAgo = kyiv(1, 1, 9, 0)
 
-    static let flame = SwitchIcon(rawValue: "🔥")!
-
     /// Правило «у певний час», змінене давно (`editedAt` — `.distantPast`).
     private func atTime(_ condition: ReminderCondition = .always, _ hour: Int = 9, _ minute: Int = 0,
                         on weekdays: ReminderWeekdays = .all, repeats: Bool = false,
@@ -102,7 +100,7 @@ struct ReminderAtTimePlannerTests {
         case .some(let date): date
         }
         return ReminderSwitchSnapshot(
-            id: id ?? gasID, name: "Газ горить", icon: Self.flame, isOn: isOn,
+            id: id ?? gasID, name: "Газ горить", isOn: isOn,
             createdAt: createdAt, lastToggledAt: lastToggle, rules: rules
         )
     }
@@ -139,7 +137,7 @@ struct ReminderAtTimePlannerTests {
         #expect(request.repeatingClock?.calendar == nil)
         #expect(request.repeatingClock?.timeZone == nil)
         #expect(request.date == nov(9, 9, 0))
-        #expect(request.title == "🔥 Газ горить")
+        #expect(request.title == "Газ горить")
         #expect(request.body == "Зараз увімкнено")
         #expect(request.payload == ReminderPayload(switchID: gasID, wasOn: true))
     }
@@ -266,7 +264,7 @@ struct ReminderAtTimePlannerTests {
         let result = plan([gas(isOn: isOn, [rule])], now: nov(9, 8, 0))
 
         #expect(result.map(\.body) == [expected, expected, expected])
-        #expect(result.allSatisfy { $0.title == "🔥 Газ горить" })
+        #expect(result.allSatisfy { $0.title == "Газ горить" })
         #expect(result.allSatisfy { $0.payload == ReminderPayload(switchID: gasID, wasOn: isOn) })
     }
 

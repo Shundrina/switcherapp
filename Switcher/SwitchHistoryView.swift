@@ -119,7 +119,10 @@ struct SwitchHistoryView: View {
     private var hero: some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack {
-                IconBubble(icon: item.icon, isOn: item.isOn, size: 56)
+                // Тут кружечок — окремий елемент VoiceOver, а не частина кнопки.
+                IconBubble(icon: item.icon, tone: item.tone, isOn: item.isOn, size: 56)
+                    .accessibilityAddTraits(.isImage)
+                    .accessibilityIdentifier("switchScreenIcon")
                 Spacer()
                 Toggle(item.name, isOn: Binding(
                     get: { item.isOn },

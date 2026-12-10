@@ -143,7 +143,7 @@ struct ReminderSchedulerTests {
     // MARK: - Що потрапляє в запит
 
     @Test func reschedulePlansRequestsFromRules() async throws {
-        let gas = makeItem("Газ горить", icon: "🔥", isOn: true)
+        let gas = makeItem("Газ горить", icon: "flame", isOn: true)
         addRule(to: gas, .on, 30, .minutes, repeats: true)
         try context.save()
         let now = TestClock.date(day: 11, hour: 8, minute: 5)
@@ -155,7 +155,7 @@ struct ReminderSchedulerTests {
         #expect(Set(center.pending.map(\.identifier)) == Set(expected.map(\.id)))
         #expect(pendingBodies == ["Увімкнено вже 30 хв", "Увімкнено вже 40 хв", "Увімкнено вже 50 хв"])
         for request in center.pending {
-            #expect(request.content.title == "🔥 Газ горить")
+            #expect(request.content.title == "Газ горить")
             #expect(request.content.categoryIdentifier == ReminderNotifications.categoryID)
             #expect(ReminderPayload(userInfo: request.content.userInfo) == ReminderPayload(switchID: gas.uuid, wasOn: true))
             let trigger = try #require(request.trigger, "Запит без тригера показався б одразу")
@@ -175,7 +175,7 @@ struct ReminderSchedulerTests {
     // MARK: - Чужі запити, помилки, одночасні виклики
 
     @Test func foreignPendingRequestSurvivesReschedule() async throws {
-        let gas = makeItem("Газ горить", icon: "🔥", isOn: true)
+        let gas = makeItem("Газ горить", icon: "flame", isOn: true)
         addRule(to: gas, .on, 30, .minutes, repeats: true)
         let foreign = UNNotificationRequest(identifier: "чуже", content: UNMutableNotificationContent(),
                                             trigger: UNTimeIntervalNotificationTrigger(timeInterval: 600, repeats: false))
@@ -190,7 +190,7 @@ struct ReminderSchedulerTests {
 
     // Один запит не вдалося додати — решта плану все одно додана, а помилка доходить до викликача.
     @Test func failedAddDoesNotStopTheRestOfThePlan() async throws {
-        let gas = makeItem("Газ горить", icon: "🔥", isOn: true)
+        let gas = makeItem("Газ горить", icon: "flame", isOn: true)
         addRule(to: gas, .on, 30, .minutes, repeats: true)
         addRule(to: gas, .always, 2, .hours, repeats: false)
         let now = TestClock.date(day: 11, hour: 8, minute: 5)
@@ -210,7 +210,7 @@ struct ReminderSchedulerTests {
     // Два перепланування одночасно: спершу для стану «увімкнено», потім — «вимкнено». Відповіді
     // центру приходять у зворотному порядку. Після обох у центрі має бути рівно план останнього стану.
     @Test func concurrentReschedulesEndWithPlanOfLatestState() async throws {
-        let gas = makeItem("Газ горить", icon: "🔥", isOn: true)
+        let gas = makeItem("Газ горить", icon: "flame", isOn: true)
         addRule(to: gas, .on, 30, .minutes, repeats: true)
         addRule(to: gas, .off, 2, .hours, repeats: true)
         let items = try allItems()
@@ -260,9 +260,9 @@ struct ReminderSchedulerTests {
     /// Газ (правило «увімкнено», 30 хв, з повтором) і квіти (створено 1 листопада, «не перемикали» 14 днів —
     /// нагадування 15 листопада).
     private func makeGasAndFlowers() throws -> (gas: SwitchItem, flowers: SwitchItem) {
-        let gas = makeItem("Газ горить", icon: "🔥", isOn: true)
+        let gas = makeItem("Газ горить", icon: "flame", isOn: true)
         addRule(to: gas, .on, 30, .minutes, repeats: true)
-        let flowers = makeItem("Полила квіти", icon: "🪴", isOn: false)
+        let flowers = makeItem("Полила квіти", icon: "leaf", isOn: false)
         addRule(to: flowers, .always, 14, .days, repeats: false)
         try context.save()
         return (gas, flowers)
@@ -270,7 +270,7 @@ struct ReminderSchedulerTests {
 
     /// Лише план квітів — і жодного запиту видаленого газу.
     private func expectOnlyFlowersPlan(flowersID: UUID, gasID: UUID) {
-        #expect(center.pending.map(\.content.title) == ["🪴 Полила квіти"])
+        #expect(center.pending.map(\.content.title) == ["Полила квіти"])
         #expect(pendingBodies == ["Не перемикали вже 14 днів"])
         #expect(!center.pending.contains { ReminderPayload(userInfo: $0.content.userInfo)?.switchID == gasID })
         #expect(center.pending.allSatisfy { ReminderPayload(userInfo: $0.content.userInfo)?.switchID == flowersID })
@@ -344,14 +344,13 @@ struct ReminderSchedulerTests {
     }
 
     @Test func snapshotCarriesSwitchAndRules() throws {
-        let gas = makeItem("Газ горить", icon: "🔥", isOn: true)
+        let gas = makeItem("Газ горить", icon: "flame", isOn: true)
         let rule = addRule(to: gas, .always, 3, .days, repeats: true)
 
         let snapshot = ReminderSwitchSnapshot(gas)
 
         #expect(snapshot.id == gas.uuid)
         #expect(snapshot.name == "Газ горить")
-        #expect(snapshot.icon.rawValue == "🔥")
         #expect(snapshot.isOn == true)
         #expect(snapshot.createdAt == TestClock.date(day: 1, hour: 9, minute: 0))
         #expect(snapshot.lastToggledAt == turnedOnAt)
@@ -362,7 +361,7 @@ struct ReminderSchedulerTests {
     }
 
     @Test func switchWithoutRulesSchedulesNothing() async throws {
-        _ = makeItem("Газ горить", icon: "🔥", isOn: true)
+        _ = makeItem("Газ горить", icon: "flame", isOn: true)
 
         try await reschedule(at: TestClock.date(day: 11, hour: 8, minute: 5))
 
@@ -372,7 +371,7 @@ struct ReminderSchedulerTests {
     // MARK: - Перепланування після змін
 
     @Test func rescheduleTwiceDoesNotDuplicate() async throws {
-        let gas = makeItem("Газ горить", icon: "🔥", isOn: true)
+        let gas = makeItem("Газ горить", icon: "flame", isOn: true)
         addRule(to: gas, .on, 30, .minutes, repeats: true)
         let now = TestClock.date(day: 11, hour: 8, minute: 5)
 
@@ -383,7 +382,7 @@ struct ReminderSchedulerTests {
     }
 
     @Test func turningSwitchOffReplacesPlan() async throws {
-        let gas = makeItem("Газ горить", icon: "🔥", isOn: true)
+        let gas = makeItem("Газ горить", icon: "flame", isOn: true)
         addRule(to: gas, .on, 30, .minutes, repeats: true)
         addRule(to: gas, .off, 2, .hours, repeats: true)
         try await reschedule(at: TestClock.date(day: 11, hour: 8, minute: 5))
@@ -400,7 +399,7 @@ struct ReminderSchedulerTests {
     }
 
     @Test func turningSwitchOffWithOnlyOnRuleClearsPlan() async throws {
-        let gas = makeItem("Газ горить", icon: "🔥", isOn: true)
+        let gas = makeItem("Газ горить", icon: "flame", isOn: true)
         addRule(to: gas, .on, 30, .minutes, repeats: true)
         try await reschedule(at: TestClock.date(day: 11, hour: 8, minute: 5))
         #expect(center.pending.count == 3)
@@ -412,7 +411,7 @@ struct ReminderSchedulerTests {
     }
 
     @Test func editingRuleReplacesPlan() async throws {
-        let gas = makeItem("Газ горить", icon: "🔥", isOn: true)
+        let gas = makeItem("Газ горить", icon: "flame", isOn: true)
         let rule = addRule(to: gas, .on, 30, .minutes, repeats: true)
         try await reschedule(at: TestClock.date(day: 11, hour: 8, minute: 5))
         #expect(center.pending.count == 3)
@@ -425,7 +424,7 @@ struct ReminderSchedulerTests {
     }
 
     @Test func deletingRuleRemovesItsRequests() async throws {
-        let gas = makeItem("Газ горить", icon: "🔥", isOn: true)
+        let gas = makeItem("Газ горить", icon: "flame", isOn: true)
         let minutes = addRule(to: gas, .on, 30, .minutes, repeats: true)
         addRule(to: gas, .always, 2, .hours, repeats: false)
         try context.save()
@@ -440,10 +439,10 @@ struct ReminderSchedulerTests {
     }
 
     @Test func deletingSwitchRemovesItsRequests() async throws {
-        let gas = makeItem("Газ горить", icon: "🔥", isOn: true)
+        let gas = makeItem("Газ горить", icon: "flame", isOn: true)
         addRule(to: gas, .on, 30, .minutes, repeats: true)
         // Квіти створено 1 листопада й ще не перемикали: 14 днів від створення — 15 листопада.
-        let flowers = makeItem("Полила квіти", icon: "🪴", isOn: false)
+        let flowers = makeItem("Полила квіти", icon: "leaf", isOn: false)
         addRule(to: flowers, .always, 14, .days, repeats: false)
         try context.save()
         try await reschedule(at: TestClock.date(day: 11, hour: 8, minute: 5))
@@ -453,12 +452,12 @@ struct ReminderSchedulerTests {
         try context.save()
         try await reschedule(at: TestClock.date(day: 11, hour: 8, minute: 6))
 
-        #expect(center.pending.map(\.content.title) == ["🪴 Полила квіти"])
+        #expect(center.pending.map(\.content.title) == ["Полила квіти"])
         #expect(pendingBodies == ["Не перемикали вже 14 днів"])
     }
 
     @Test func deletingLastSwitchClearsPlan() async throws {
-        let gas = makeItem("Газ горить", icon: "🔥", isOn: true)
+        let gas = makeItem("Газ горить", icon: "flame", isOn: true)
         addRule(to: gas, .on, 30, .minutes, repeats: true)
         try await reschedule(at: TestClock.date(day: 11, hour: 8, minute: 5))
         #expect(center.pending.count == 3)
@@ -486,9 +485,9 @@ struct ReminderSchedulerTests {
     }
 
     @Test func removeDeliveredClearsOnlyThatSwitch() async throws {
-        let gas = makeItem("Газ горить", icon: "🔥", isOn: true)
+        let gas = makeItem("Газ горить", icon: "flame", isOn: true)
         addRule(to: gas, .on, 30, .minutes, repeats: true)
-        let iron = makeItem("Праска", icon: "🔌", isOn: true)
+        let iron = makeItem("Праска", icon: "powerplug", isOn: true)
         addRule(to: iron, .on, 1, .hours, repeats: false)
         let planningTime = TestClock.date(day: 11, hour: 8, minute: 5)
         let foreign = UNNotificationRequest(identifier: "чуже", content: UNMutableNotificationContent(), trigger: nil)
@@ -496,7 +495,7 @@ struct ReminderSchedulerTests {
             + deliveredRequests(for: iron, now: planningTime)
             + [foreign]
         try #require(center.delivered.count == 5)
-        let ironIDs = center.delivered.filter { $0.content.title == "🔌 Праска" }.map(\.identifier)
+        let ironIDs = center.delivered.filter { $0.content.title == "Праска" }.map(\.identifier)
 
         await scheduler.removeDelivered(forSwitch: gas.uuid)
 
@@ -504,7 +503,7 @@ struct ReminderSchedulerTests {
     }
 
     @Test func removeDeliveredLeavesPendingAlone() async throws {
-        let gas = makeItem("Газ горить", icon: "🔥", isOn: true)
+        let gas = makeItem("Газ горить", icon: "flame", isOn: true)
         addRule(to: gas, .on, 30, .minutes, repeats: true)
         try await reschedule(at: TestClock.date(day: 11, hour: 8, minute: 5))
 

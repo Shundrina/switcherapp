@@ -146,7 +146,7 @@ struct NotificationDelegateCompletionTests {
 
     /// Увімкнений перемикач з однією подією в історії, збережений.
     private func makeSwitchedOnItem() throws -> UUID {
-        let item = SwitchItem(name: "Газ", icon: SwitchIcon(rawValue: "🔥")!, createdAt: TestClock.date(day: 1, hour: 9, minute: 0))
+        let item = SwitchItem(name: "Газ", icon: SwitchIcon(rawValue: "flame")!, createdAt: TestClock.date(day: 1, hour: 9, minute: 0))
         container.mainContext.insert(item)
         item.setOn(true, at: initiallyToggledAt)
         try container.mainContext.save()

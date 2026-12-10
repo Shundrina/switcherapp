@@ -142,13 +142,17 @@ enum AccessibilityID {
     // Вибір кольору (TonePicker): кнопка кольору `tone` — `"toneOption_" + SwitchTone.rawValue`.
     static func toneOption(_ tone: String) -> String { "toneOption_\(tone)" }
     // Вибір значка (IconPicker, сітка 4×2 на екранах додавання й перемикача): комірка, у якій
-    // показано емодзі `emoji`, — `"iconOption_" + емодзі` (SwitchIcon.rawValue, з U+FE0F, де він є).
-    // Це й сім основних, і восьма комірка, коли в ній показано вибраний значок не з основних.
-    static func iconOption(_ emoji: String) -> String { "iconOption_\(emoji)" }
+    // показано значок `symbol`, — `"iconOption_" + назва символу` (SwitchIcon.rawValue англійською:
+    // `checkmark`, `flame`, `custom.kettle`…). Це й сім основних, і восьма комірка, коли в ній показано
+    // вибраний значок не з основних. Мітка VoiceOver — українська назва значка («Вогонь», «Чайник»).
+    static func iconOption(_ symbol: String) -> String { "iconOption_\(symbol)" }
     // Восьма комірка, поки в ній «…» (відкриває «Усі значки»).
     static let iconOptionMore = "iconOptionMore"
-    // Екран «Усі значки»: кнопка емодзі `emoji` — `"allIconsOption_" + емодзі`.
-    static func allIconsOption(_ emoji: String) -> String { "allIconsOption_\(emoji)" }
+    // Екран «Усі значки»: кнопка значка `symbol` — `"allIconsOption_" + назва символу`.
+    static func allIconsOption(_ symbol: String) -> String { "allIconsOption_\(symbol)" }
+    /// Кружечок зі значком у картці екрана перемикача (`IconBubble`); мітка VoiceOver — українська назва
+    /// значка («Рослина»).
+    static let switchScreenIcon = "switchScreenIcon"
 }
 
 /// Скільки чекати на появу елемента: з урахуванням анімацій і повільного симулятора.
@@ -652,14 +656,13 @@ extension XCTestCase {
         }
     }
 
-    /// Чекає, поки рядок прикладу сповіщення стане рівно «Сповіщення: <значок> <назва> · <текст>» — заголовок
-    /// як у справжньому сповіщенні (значок, пробіл, назва перемикача `switchName`) і текст `body`. Значок за
-    /// замовчуванням — ✔️ (U+2714 U+FE0F), як у нового перемикача; інший — передати явно в `icon`.
+    /// Чекає, поки рядок прикладу сповіщення стане рівно «Сповіщення: <назва> · <текст>» — заголовок як
+    /// у справжньому сповіщенні (лише назва перемикача `switchName`, без значка — рішення 2026-12-09) і текст `body`.
     @MainActor
-    func waitForNotificationPreview(switchName: String, body: String, icon: String = "\u{2714}\u{FE0F}",
+    func waitForNotificationPreview(switchName: String, body: String,
                                     in app: XCUIApplication, timeout: TimeInterval = uiTimeout) -> Bool {
         let preview = app.anyElement(AccessibilityID.reminderNotificationPreview)
-        let expected = "Сповіщення: \(icon) \(switchName) · \(body)"
+        let expected = "Сповіщення: \(switchName) · \(body)"
         return waitForCondition(timeout: timeout) {
             preview.exists && plainText(preview.label) == expected
         }

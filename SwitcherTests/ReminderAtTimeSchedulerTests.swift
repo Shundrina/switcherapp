@@ -30,7 +30,7 @@ struct ReminderAtTimeSchedulerTests {
     }
 
     private func makeGas(isOn: Bool) -> SwitchItem {
-        let item = SwitchItem(name: "Газ горить", icon: SwitchIcon(rawValue: "🔥")!, createdAt: createdAt)
+        let item = SwitchItem(name: "Газ горить", icon: SwitchIcon(rawValue: "flame")!, createdAt: createdAt)
         context.insert(item)
         if isOn {
             item.setOn(true, at: TestClock.date(day: 2, hour: 8, minute: 0))
@@ -71,7 +71,7 @@ struct ReminderAtTimeSchedulerTests {
         #expect(trigger.dateComponents == DateComponents(hour: 9, minute: 0))
         #expect(trigger.dateComponents.calendar == nil)
         #expect(trigger.dateComponents.timeZone == nil)
-        #expect(request.content.title == "🔥 Газ горить")
+        #expect(request.content.title == "Газ горить")
         #expect(request.content.body == "Зараз увімкнено")
         #expect(request.content.categoryIdentifier == ReminderNotifications.categoryID)
         #expect(ReminderPayload(userInfo: request.content.userInfo) == ReminderPayload(switchID: gas.uuid, wasOn: true))
@@ -177,7 +177,7 @@ struct ReminderAtTimeSchedulerTests {
     /// з однією зміною `change`.
     private func existingDailyRequest(id: String, switchID: UUID, change: ExistingRequestChange) -> UNNotificationRequest {
         let content = UNMutableNotificationContent()
-        content.title = change == .otherTitle ? "🔥 Газ" : "🔥 Газ горить"
+        content.title = change == .otherTitle ? "Газ" : "Газ горить"
         content.body = change == .otherBody ? "Зараз вимкнено" : "Зараз увімкнено"
         content.sound = .default
         content.categoryIdentifier = change == .otherCategory ? "" : ReminderNotifications.categoryID
@@ -214,7 +214,7 @@ struct ReminderAtTimeSchedulerTests {
             let trigger = try #require(current.trigger as? UNCalendarNotificationTrigger)
             #expect(trigger.repeats == true)
             #expect(trigger.dateComponents == DateComponents(hour: 9, minute: 0))
-            #expect(current.content.title == "🔥 Газ горить")
+            #expect(current.content.title == "Газ горить")
             #expect(current.content.body == "Зараз увімкнено")
             #expect(current.content.categoryIdentifier == ReminderNotifications.categoryID)
             #expect(ReminderPayload(userInfo: current.content.userInfo) == ReminderPayload(switchID: gas.uuid, wasOn: true))

@@ -8,7 +8,7 @@ struct SwitchAppearanceTests {
     // Колір зберігається в SwiftData як рядок (`toneRaw`). Якщо case перейменувати чи видалити,
     // старі записи мовчки прочитаються як бурштиновий, і користувач втратить вибір.
     // Тест фіксує поточні сирі значення: міняти список можна лише разом з міграцією даних.
-    // Значки (емодзі, читання старих значень `iconRaw`) — у `SwitchIconTests.swift`.
+    // Значки (назви символів, читання старих значень `iconRaw`) — у `SwitchIconTests.swift`, їхні кольори — у `SwitchIconColorTests.swift`.
     @Test func toneRawValuesAreStable() {
         #expect(SwitchTone.allCases.map(\.rawValue) == [
             "amber", "coral", "mint", "sky", "lilac", "pink"
@@ -100,7 +100,6 @@ struct ThemeColorTests {
             (Theme.ink, 0x16181D, 0xF4F5F7),
             (Theme.muted, 0x5B616E, 0xA3A9B5),
             (Theme.line, 0xE3E5E9, 0x2A2E36),
-            (Theme.bubble, 0xF1F2F4, 0x2A2E36),
             (Theme.track, 0x8A909C, 0x6B7280)
         ]
         let onTone = Theme.onTone

@@ -4,8 +4,9 @@ nonisolated enum ReminderFormatting {
     /// Нерозривний пробіл.
     private static let nbsp = "\u{00A0}"
 
-    static func title(icon: SwitchIcon, name: String) -> String {
-        "\(icon.rawValue) \(name)"
+    /// Лише назва перемикача: значок застосунку й так стоїть у сповіщенні ліворуч.
+    static func title(name: String) -> String {
+        name
     }
 
     static func body(condition: ReminderCondition, elapsed: String) -> String {

@@ -54,8 +54,6 @@ private func oneShots(_ plan: [PlannedReminder]) -> [PlannedReminder] {
     plan.filter { $0.repeatingClock == nil }
 }
 
-private var flame: SwitchIcon { SwitchIcon(rawValue: "🔥")! }
-
 // MARK: - «Через певний час»
 
 @MainActor
@@ -76,7 +74,7 @@ struct ReminderRepeatAfterDurationPlannerTests {
     }
 
     private func gas(isOn: Bool = true, _ rules: [ReminderRuleSnapshot]) -> ReminderSwitchSnapshot {
-        ReminderSwitchSnapshot(id: gasID, name: "Газ горить", icon: flame, isOn: isOn,
+        ReminderSwitchSnapshot(id: gasID, name: "Газ горить", isOn: isOn,
                                createdAt: nov(1, 9, 0), lastToggledAt: toggledAt, rules: rules)
     }
 
@@ -100,7 +98,7 @@ struct ReminderRepeatAfterDurationPlannerTests {
             "Увімкнено вже 1 год 30 хв", "Увімкнено вже 1 год 45 хв"
         ])
         #expect(result.map(\.id) == (0...5).map { id($0) })
-        #expect(result.allSatisfy { $0.title == "🔥 Газ горить" })
+        #expect(result.allSatisfy { $0.title == "Газ горить" })
         #expect(result.allSatisfy { $0.payload == ReminderPayload(switchID: gasID, wasOn: true) })
     }
 
@@ -319,7 +317,7 @@ struct ReminderRepeatAtTimePlannerTests {
     }
 
     private func gas(lastToggledAt: Date? = nil, _ rules: [ReminderRuleSnapshot]) -> ReminderSwitchSnapshot {
-        ReminderSwitchSnapshot(id: gasID, name: "Газ горить", icon: flame, isOn: true,
+        ReminderSwitchSnapshot(id: gasID, name: "Газ горить", isOn: true,
                                createdAt: kyiv(1, 1, 8, 0), lastToggledAt: lastToggledAt ?? longAgo, rules: rules)
     }
 
@@ -545,7 +543,7 @@ struct ReminderRepeatLimitTests {
     }
 
     private func gas(_ rules: [ReminderRuleSnapshot]) -> ReminderSwitchSnapshot {
-        ReminderSwitchSnapshot(id: gasID, name: "Газ горить", icon: flame, isOn: true,
+        ReminderSwitchSnapshot(id: gasID, name: "Газ горить", isOn: true,
                                createdAt: nov(1, 9, 0), lastToggledAt: toggledAt, rules: rules)
     }
 
