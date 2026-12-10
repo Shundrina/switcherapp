@@ -139,7 +139,7 @@ struct ReminderAtTimePlannerTests {
         #expect(request.date == nov(9, 9, 0))
         #expect(request.title == "Газ горить")
         #expect(request.body == "Зараз увімкнено")
-        #expect(request.payload == ReminderPayload(switchID: gasID, wasOn: true))
+        #expect(request.payload == ReminderPayload(switchID: gasID, ruleID: fixedUUID(1), wasOn: true))
     }
 
     @Test func selectedWeekdaysGetOneRepeatingRequestEach() {
@@ -265,7 +265,7 @@ struct ReminderAtTimePlannerTests {
 
         #expect(result.map(\.body) == [expected, expected, expected])
         #expect(result.allSatisfy { $0.title == "Газ горить" })
-        #expect(result.allSatisfy { $0.payload == ReminderPayload(switchID: gasID, wasOn: isOn) })
+        #expect(result.allSatisfy { $0.payload == ReminderPayload(switchID: gasID, ruleID: fixedUUID(1), wasOn: isOn) })
     }
 
     // MARK: - Повтори: разові запити на тиждень

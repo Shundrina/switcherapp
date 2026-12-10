@@ -73,8 +73,10 @@ struct ReminderAtTimeSchedulerTests {
         #expect(trigger.dateComponents.timeZone == nil)
         #expect(request.content.title == "Газ горить")
         #expect(request.content.body == "Зараз увімкнено")
-        #expect(request.content.categoryIdentifier == ReminderNotifications.categoryID)
-        #expect(ReminderPayload(userInfo: request.content.userInfo) == ReminderPayload(switchID: gas.uuid, wasOn: true))
+        // Без повтору — кнопка «Нагадати через 15 хв».
+        #expect(request.content.categoryIdentifier == ReminderNotifications.categoryID(for: .standard))
+        #expect(ReminderPayload(userInfo: request.content.userInfo)
+                == ReminderPayload(switchID: gas.uuid, ruleID: rule.uuid, wasOn: true))
     }
 
     @Test func weekdayFirstRemindersAreRepeatingCalendarTriggersWithWeekday() async throws {
@@ -148,6 +150,8 @@ struct ReminderAtTimeSchedulerTests {
     // Видалити й додати наново повторюваний запит саме в мить спрацювання — загубити нагадування.
     // Тому незмінений (той самий id, компоненти, `repeats`, заголовок, текст, категорія, payload)
     // перепланування не чіпає; разові запити — як і раніше, прибираються й додаються щоразу.
+    // Категорія — та, що має кнопку «Нагадати через N» цього правила (етап 3): запит, запланований зі старою
+    // сталою категорією чи з іншим N, замінюється — інакше щоденне нагадування лишилося б без кнопки.
     @Test func unchangedRepeatingRequestSurvivesRescheduleWhileOneShotsAreRenewed() async throws {
         let gas = makeGas(isOn: true)
         let rule = addAtTimeRule(to: gas, hour: 9, minute: 0, repeats: true)
@@ -169,19 +173,30 @@ struct ReminderAtTimeSchedulerTests {
     }
 
     /// Чим запит, що вже є в центрі, відрізняється від того, який дав би план.
+    /// `legacyCategory` — запит, запланований до кнопки «Нагадати» (стала категорія `"reminder"` лише
+    /// з «Перемкнути»); `otherSnoozeCategory` — категорія з іншим N («Нагадати через 10 хв» замість 15);
+    /// `noRuleID` — payload без `ruleID`, як у запитів до цієї зміни.
     enum ExistingRequestChange: CaseIterable, Sendable {
-        case unchanged, otherComponents, notRepeating, intervalTrigger, otherTitle, otherBody, otherCategory, otherPayload
+        case unchanged, otherComponents, notRepeating, intervalTrigger, otherTitle, otherBody, otherCategory,
+             legacyCategory, otherSnoozeCategory, otherPayload, noRuleID
     }
 
-    /// Запит `.daily` для газу (увімкнено) з правилом «завжди, о 09:00 щодня» — такий, як дав би план,
-    /// з однією зміною `change`.
-    private func existingDailyRequest(id: String, switchID: UUID, change: ExistingRequestChange) -> UNNotificationRequest {
+    /// Запит `.daily` для газу (увімкнено) з правилом «завжди, о 09:00 щодня» без повтору — такий, як дав би
+    /// план (категорія з «Нагадати через 15 хв»), з однією зміною `change`.
+    private func existingDailyRequest(id: String, switchID: UUID, ruleID: UUID,
+                                      change: ExistingRequestChange) -> UNNotificationRequest {
         let content = UNMutableNotificationContent()
         content.title = change == .otherTitle ? "Газ" : "Газ горить"
         content.body = change == .otherBody ? "Зараз вимкнено" : "Зараз увімкнено"
         content.sound = .default
-        content.categoryIdentifier = change == .otherCategory ? "" : ReminderNotifications.categoryID
-        content.userInfo = ReminderPayload(switchID: switchID, wasOn: change != .otherPayload).userInfo
+        content.categoryIdentifier = switch change {
+        case .otherCategory: ""
+        case .legacyCategory: "reminder"
+        case .otherSnoozeCategory: ReminderNotifications.categoryID(for: ReminderSnooze(amount: 10, unit: .minutes))
+        default: ReminderNotifications.categoryID(for: .standard)
+        }
+        content.userInfo = ReminderPayload(switchID: switchID, ruleID: change == .noRuleID ? nil : ruleID,
+                                           wasOn: change != .otherPayload).userInfo
         let trigger: UNNotificationTrigger = switch change {
         case .otherComponents: UNCalendarNotificationTrigger(dateMatching: DateComponents(hour: 10, minute: 0), repeats: true)
         case .notRepeating: UNCalendarNotificationTrigger(dateMatching: DateComponents(hour: 9, minute: 0), repeats: false)
@@ -198,7 +213,7 @@ struct ReminderAtTimeSchedulerTests {
         let gas = makeGas(isOn: true)
         let rule = addAtTimeRule(to: gas, hour: 9, minute: 0, repeats: false)
         let dailyID = "reminder.\(gas.uuid.uuidString).\(rule.uuid.uuidString).daily"
-        let existing = existingDailyRequest(id: dailyID, switchID: gas.uuid, change: change)
+        let existing = existingDailyRequest(id: dailyID, switchID: gas.uuid, ruleID: rule.uuid, change: change)
         center.addForeign(existing)
 
         try await reschedule(at: now)
@@ -216,8 +231,9 @@ struct ReminderAtTimeSchedulerTests {
             #expect(trigger.dateComponents == DateComponents(hour: 9, minute: 0))
             #expect(current.content.title == "Газ горить")
             #expect(current.content.body == "Зараз увімкнено")
-            #expect(current.content.categoryIdentifier == ReminderNotifications.categoryID)
-            #expect(ReminderPayload(userInfo: current.content.userInfo) == ReminderPayload(switchID: gas.uuid, wasOn: true))
+            #expect(current.content.categoryIdentifier == ReminderNotifications.categoryID(for: .standard))
+            #expect(ReminderPayload(userInfo: current.content.userInfo)
+                    == ReminderPayload(switchID: gas.uuid, ruleID: rule.uuid, wasOn: true))
         }
     }
 

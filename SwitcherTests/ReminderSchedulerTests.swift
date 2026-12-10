@@ -33,9 +33,15 @@ final class FakeNotificationCenter: ReminderNotificationCenter {
     private(set) var addedIdentifiers: [String] = []
     private(set) var removedIdentifiers: [String] = []
 
+    /// id запитів, які додали, коли їхньої категорії ще не було серед зареєстрованих (кнопок у сповіщенні не буде).
+    private(set) var addedWithoutRegisteredCategory: [String] = []
+
     func add(_ request: UNNotificationRequest) throws {
         addCalls += 1
         if addCalls == failingAddCall { throw AddFailure() }
+        if !categories.contains(where: { $0.identifier == request.content.categoryIdentifier }) {
+            addedWithoutRegisteredCategory.append(request.identifier)
+        }
         pending.removeAll { $0.identifier == request.identifier }
         pending.append(request)
         addedIdentifiers.append(request.identifier)
@@ -69,7 +75,8 @@ final class FakeNotificationCenter: ReminderNotificationCenter {
         removedIdentifiers = []
     }
 
-    /// Зареєстровані категорії (кнопка «Перемкнути»).
+    /// Зареєстровані категорії — передані останнім викликом `setNotificationCategories` (як і в iOS, кожен
+    /// виклик замінює весь набір).
     private(set) var categories: Set<UNNotificationCategory> = []
 
     func setNotificationCategories(_ categories: Set<UNNotificationCategory>) {
@@ -144,7 +151,7 @@ struct ReminderSchedulerTests {
 
     @Test func reschedulePlansRequestsFromRules() async throws {
         let gas = makeItem("Газ горить", icon: "flame", isOn: true)
-        addRule(to: gas, .on, 30, .minutes, repeats: true)
+        let rule = addRule(to: gas, .on, 30, .minutes, repeats: true)
         try context.save()
         let now = TestClock.date(day: 11, hour: 8, minute: 5)
 
@@ -156,8 +163,11 @@ struct ReminderSchedulerTests {
         #expect(pendingBodies == ["Увімкнено вже 30 хв", "Увімкнено вже 40 хв", "Увімкнено вже 50 хв"])
         for request in center.pending {
             #expect(request.content.title == "Газ горить")
-            #expect(request.content.categoryIdentifier == ReminderNotifications.categoryID)
-            #expect(ReminderPayload(userInfo: request.content.userInfo) == ReminderPayload(switchID: gas.uuid, wasOn: true))
+            // Правило з повтором кожні 10 хв — кнопка «Нагадати через 10 хв» поруч із «Перемкнути».
+            #expect(request.content.categoryIdentifier
+                    == ReminderNotifications.categoryID(for: ReminderSnooze(amount: 10, unit: .minutes)))
+            #expect(ReminderPayload(userInfo: request.content.userInfo)
+                    == ReminderPayload(switchID: gas.uuid, ruleID: rule.uuid, wasOn: true))
             let trigger = try #require(request.trigger, "Запит без тригера показався б одразу")
             #expect(trigger.repeats == false)
         }
@@ -212,7 +222,7 @@ struct ReminderSchedulerTests {
     @Test func concurrentReschedulesEndWithPlanOfLatestState() async throws {
         let gas = makeItem("Газ горить", icon: "flame", isOn: true)
         addRule(to: gas, .on, 30, .minutes, repeats: true)
-        addRule(to: gas, .off, 2, .hours, repeats: true)
+        let offRule = addRule(to: gas, .off, 2, .hours, repeats: true)
         let items = try allItems()
         center.holdsPendingQueries = true
 
@@ -246,7 +256,8 @@ struct ReminderSchedulerTests {
 
         #expect(pendingBodies == ["Вимкнено вже 2 год", "Вимкнено вже 2 год 10 хв", "Вимкнено вже 2 год 20 хв"])
         for request in center.pending {
-            #expect(ReminderPayload(userInfo: request.content.userInfo) == ReminderPayload(switchID: gas.uuid, wasOn: false))
+            #expect(ReminderPayload(userInfo: request.content.userInfo)
+                    == ReminderPayload(switchID: gas.uuid, ruleID: offRule.uuid, wasOn: false))
         }
     }
 
@@ -384,7 +395,7 @@ struct ReminderSchedulerTests {
     @Test func turningSwitchOffReplacesPlan() async throws {
         let gas = makeItem("Газ горить", icon: "flame", isOn: true)
         addRule(to: gas, .on, 30, .minutes, repeats: true)
-        addRule(to: gas, .off, 2, .hours, repeats: true)
+        let offRule = addRule(to: gas, .off, 2, .hours, repeats: true)
         try await reschedule(at: TestClock.date(day: 11, hour: 8, minute: 5))
         #expect(pendingBodies == ["Увімкнено вже 30 хв", "Увімкнено вже 40 хв", "Увімкнено вже 50 хв"])
 
@@ -394,7 +405,8 @@ struct ReminderSchedulerTests {
 
         #expect(pendingBodies == ["Вимкнено вже 2 год", "Вимкнено вже 2 год 10 хв", "Вимкнено вже 2 год 20 хв"])
         for request in center.pending {
-            #expect(ReminderPayload(userInfo: request.content.userInfo) == ReminderPayload(switchID: gas.uuid, wasOn: false))
+            #expect(ReminderPayload(userInfo: request.content.userInfo)
+                    == ReminderPayload(switchID: gas.uuid, ruleID: offRule.uuid, wasOn: false))
         }
     }
 
@@ -479,7 +491,7 @@ struct ReminderSchedulerTests {
             content.title = reminder.title
             content.body = reminder.body
             content.userInfo = reminder.payload.userInfo
-            content.categoryIdentifier = ReminderNotifications.categoryID
+            content.categoryIdentifier = ReminderNotifications.categoryID(for: reminder.snooze)
             return UNNotificationRequest(identifier: reminder.id, content: content, trigger: nil)
         }
     }

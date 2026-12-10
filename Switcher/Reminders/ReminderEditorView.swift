@@ -23,6 +23,8 @@ struct ReminderEditorView: View {
     @Environment(\.calendar) private var calendar
     @Environment(\.timeZone) private var timeZone
     @State private var draft: ReminderRuleDraft
+    /// З чого почали: інша чернетка — незбережені зміни.
+    @State private var initialDraft: ReminderRuleDraft
     /// Порожнє поле — число 0, тож «Зберегти» неактивна.
     @State private var amountText: String
     @State private var isAmountFocused = false
@@ -43,6 +45,7 @@ struct ReminderEditorView: View {
         case .existing(let rule): ReminderRuleDraft(rule: rule)
         }
         _draft = State(initialValue: draft)
+        _initialDraft = State(initialValue: draft)
         _amountText = State(initialValue: String(draft.amount))
         _repeatCountText = State(initialValue: String(draft.repeatCount))
         _repeatIntervalText = State(initialValue: String(draft.repeatIntervalAmount))
@@ -70,6 +73,7 @@ struct ReminderEditorView: View {
         .tint(Theme.ink)
         .presentationBackground(Theme.background)
         .presentationDragIndicator(.visible)
+        .tracksUnsavedChanges(draft != initialDraft)
         .onChange(of: amountText) { _, text in
             draft.amount = Int(text) ?? 0
         }

@@ -41,7 +41,8 @@ enum TestNotifications {
         let content = UNMutableNotificationContent()
         content.title = "Газ"
         content.body = "Увімкнено вже 2 год"
-        content.categoryIdentifier = ReminderNotifications.categoryID
+        // Категорія на відповідь делегата не впливає.
+        content.categoryIdentifier = "reminder"
         content.userInfo = userInfo
         let request = UNNotificationRequest(identifier: "test-request", content: content, trigger: nil)
 

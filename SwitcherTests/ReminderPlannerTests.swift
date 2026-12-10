@@ -78,7 +78,7 @@ struct ReminderPlannerTests {
         #expect(reminder.date == toggledAt.addingTimeInterval(30 * 60))
         #expect(reminder.title == "Газ горить")
         #expect(reminder.body == "Увімкнено вже 30 хв")
-        #expect(reminder.payload == ReminderPayload(switchID: gasID, wasOn: true))
+        #expect(reminder.payload == ReminderPayload(switchID: gasID, ruleID: fixedUUID(1), wasOn: true))
     }
 
     @Test func countdownStartsAtCreationWhenNeverToggled() throws {
@@ -90,7 +90,7 @@ struct ReminderPlannerTests {
         try #require(result.count == 1)
         #expect(result[0].date == createdAt.addingTimeInterval(2 * 3600))
         #expect(result[0].body == "Вимкнено вже 2 год")
-        #expect(result[0].payload == ReminderPayload(switchID: gasID, wasOn: false))
+        #expect(result[0].payload == ReminderPayload(switchID: gasID, ruleID: fixedUUID(1), wasOn: false))
     }
 
     @Test(arguments: [
@@ -118,7 +118,7 @@ struct ReminderPlannerTests {
         try #require(result.count == 1)
         #expect(result[0].title == "Газ горить")
         #expect(result[0].body == "Не перемикали вже 3 дні")
-        #expect(result[0].payload == ReminderPayload(switchID: gasID, wasOn: isOn))
+        #expect(result[0].payload == ReminderPayload(switchID: gasID, ruleID: fixedUUID(1), wasOn: isOn))
     }
 
     // MARK: - Хвилини й години — абсолютний час; дні — календарні
@@ -201,7 +201,7 @@ struct ReminderPlannerTests {
         ])
         #expect(result.map(\.body) == ["Увімкнено вже 30 хв", "Увімкнено вже 40 хв", "Увімкнено вже 50 хв"])
         #expect(result.allSatisfy { $0.title == "Газ горить" })
-        #expect(result.allSatisfy { $0.payload == ReminderPayload(switchID: gasID, wasOn: true) })
+        #expect(result.allSatisfy { $0.payload == ReminderPayload(switchID: gasID, ruleID: fixedUUID(1), wasOn: true) })
     }
 
     @Test func repeatingHoursRuleShowsHoursAndMinutes() {
@@ -456,9 +456,9 @@ struct ReminderPlannerTests {
         #expect(result.map(\.title) == ["Газ горить", "Газ горить", "Полила квіти"])
         #expect(result.map(\.body) == ["Увімкнено вже 30 хв", "Не перемикали вже 2 год", "Не перемикали вже 1 день"])
         #expect(result.map(\.payload) == [
-            ReminderPayload(switchID: gasID, wasOn: true),
-            ReminderPayload(switchID: gasID, wasOn: true),
-            ReminderPayload(switchID: flowersID, wasOn: false)
+            ReminderPayload(switchID: gasID, ruleID: fixedUUID(1), wasOn: true),
+            ReminderPayload(switchID: gasID, ruleID: fixedUUID(2), wasOn: true),
+            ReminderPayload(switchID: flowersID, ruleID: fixedUUID(4), wasOn: false)
         ])
     }
 

@@ -48,24 +48,26 @@ struct ReminderPayloadTests {
     }
 }
 
-/// Категорія сповіщень із кнопкою «Перемкнути».
+/// Кнопка «Перемкнути» є в категорії сповіщення з будь-яким N «Нагадати через N» (етап 3: категорія на кожне N,
+/// див. `ReminderSnoozeTests.swift`).
 @MainActor
 struct ReminderCategoryTests {
-    @Test func categoryHasToggleAction() throws {
-        let category = ReminderNotifications.category
+    @Test(arguments: [ReminderSnooze.standard, ReminderSnooze(amount: 10, unit: .minutes),
+                      ReminderSnooze(amount: 2, unit: .hours)])
+    func categoryHasToggleAction(snooze: ReminderSnooze) throws {
+        let category = ReminderNotifications.category(for: snooze)
 
-        #expect(!ReminderNotifications.categoryID.isEmpty)
         #expect(!ReminderNotifications.toggleActionID.isEmpty)
-        #expect(category.identifier == ReminderNotifications.categoryID)
-        let action = try #require(category.actions.first)
-        #expect(category.actions.count == 1)
-        #expect(action.identifier == ReminderNotifications.toggleActionID)
+        #expect(category.identifier == ReminderNotifications.categoryID(for: snooze))
+        let action = try #require(category.actions.first { $0.identifier == ReminderNotifications.toggleActionID })
         #expect(action.title == "Перемкнути")
     }
 
     // Кнопка спрацьовує без відкриття застосунку.
     @Test func toggleActionDoesNotOpenTheApp() throws {
-        let action = try #require(ReminderNotifications.category.actions.first)
+        let action = try #require(ReminderNotifications.category(for: .standard).actions.first {
+            $0.identifier == ReminderNotifications.toggleActionID
+        })
 
         #expect(!action.options.contains(.foreground))
     }

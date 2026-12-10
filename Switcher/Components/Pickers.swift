@@ -60,6 +60,7 @@ struct IconPicker: View {
         .sheet(isPresented: $isShowingAllIcons) {
             AllIconsView(selection: $selection, tone: tone)
         }
+        .closesOnNotificationTap { isShowingAllIcons = false }
     }
 
     private var moreCell: some View {

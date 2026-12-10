@@ -51,7 +51,7 @@ struct ReminderLateRuleTests {
         #expect(result.map(\.date) == [kyiv(11, 6, 12, 1)])
         #expect(result.map(\.body) == ["Не перемикали вже 5 днів"])
         #expect(result.map(\.title) == ["Газ горить"])
-        #expect(result.map(\.payload) == [ReminderPayload(switchID: switchID, wasOn: false)])
+        #expect(result.map(\.payload) == [ReminderPayload(switchID: switchID, ruleID: fixedUUID(1), wasOn: false)])
     }
 
     // Газ увімкнули о 08:00; правило «1 год, з повтором» додали о 10:00.

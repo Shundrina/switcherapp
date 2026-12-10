@@ -29,6 +29,9 @@ nonisolated struct LaunchOptions: Equatable {
     /// Так і за замовчуванням у тестовому режимі.
     static let notificationsAllowedArgument = "-UITestingNotificationsAllowed"
     static let resetEmptyStateToggleArgument = "-UITestingResetEmptyStateToggle"
+    /// Наступним аргументом — назва перемикача: кожне повернення з фону — як натискання сповіщення
+    /// нагадування цього перемикача (справжнього сповіщення екранний тест не натисне).
+    static let notificationTapOnActivateArgument = "-UITestingNotificationTapOnActivate"
     /// Окремий набір UserDefaults тестового режиму: на iPhone користувачки екранні тести не чіпають її налаштувань.
     static let uiTestingDefaultsSuiteName = "UITesting"
 
@@ -39,6 +42,7 @@ nonisolated struct LaunchOptions: Equatable {
     let notifications: Notifications
     let resetsEmptyStateToggle: Bool
     let defaultsSuiteName: String?
+    let notificationTapSwitchName: String?
 
     /// `arguments` — як у `ProcessInfo.processInfo.arguments`: перший елемент — шлях до програми.
     /// Аргументи порівнюються повністю, тож схожі рядки тестовий режим не вмикають.
@@ -51,6 +55,7 @@ nonisolated struct LaunchOptions: Equatable {
             notifications = .system
             resetsEmptyStateToggle = false
             defaultsSuiteName = nil
+            notificationTapSwitchName = nil
             return
         }
         isStoredInMemoryOnly = true
@@ -59,6 +64,9 @@ nonisolated struct LaunchOptions: Equatable {
         notifications = .inMemory(permission: flags.contains(Self.notificationsDeniedArgument) ? .denied : .allowed)
         resetsEmptyStateToggle = flags.contains(Self.resetEmptyStateToggleArgument)
         defaultsSuiteName = Self.uiTestingDefaultsSuiteName
+        notificationTapSwitchName = arguments.dropFirst()
+            .firstIndex(of: Self.notificationTapOnActivateArgument)
+            .flatMap { arguments.indices.contains($0 + 1) ? arguments[$0 + 1] : nil }
     }
 
     var userDefaults: UserDefaults {

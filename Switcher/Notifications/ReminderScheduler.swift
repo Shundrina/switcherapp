@@ -35,6 +35,16 @@ final class ReminderScheduler {
         let stale = ours.map(\.identifier).filter { !kept.contains($0) }
         await center.removePendingNotificationRequests(withIdentifiers: stale)
 
+        // iOS тримає не більше 100 категорій, тож реєструються лише потрібні, і до додавання запитів (інакше
+        // сповіщення без кнопок): N плану, запитів, що лишилися в черзі, і показаних сповіщень — у них кнопки
+        // не мають зникнути, навіть якщо правило змінилося. Кожен виклик замінює весь набір.
+        let delivered = await center.deliveredNotificationRequests()
+            .filter { ReminderPayload(userInfo: $0.content.userInfo) != nil }
+        let remaining = ours.filter { kept.contains($0.identifier) } + delivered
+        let snoozes = plan.map(\.snooze)
+            + remaining.compactMap { ReminderNotifications.snooze(forCategoryID: $0.content.categoryIdentifier) }
+        await center.setNotificationCategories(ReminderNotifications.categories(for: snoozes))
+
         var firstError: (any Error)?
         for reminder in plan where !kept.contains(reminder.id) {
             let trigger: UNNotificationTrigger
@@ -88,7 +98,7 @@ final class ReminderScheduler {
             && trigger.dateComponents == clock
             && content.title == planned.title
             && content.body == planned.body
-            && content.categoryIdentifier == ReminderNotifications.categoryID
+            && content.categoryIdentifier == ReminderNotifications.categoryID(for: planned.snooze)
             && ReminderPayload(userInfo: content.userInfo) == planned.payload
     }
 
@@ -98,7 +108,7 @@ final class ReminderScheduler {
         content.body = reminder.body
         content.sound = .default
         content.userInfo = reminder.payload.userInfo
-        content.categoryIdentifier = ReminderNotifications.categoryID
+        content.categoryIdentifier = ReminderNotifications.categoryID(for: reminder.snooze)
         return UNNotificationRequest(identifier: reminder.id, content: content, trigger: trigger)
     }
 }

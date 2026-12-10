@@ -8,7 +8,7 @@ import UserNotifications
 // `ModelContainer`, центр сповіщень (`ReminderNotificationCenter`), дозвіл (`NotificationAuthorizing`),
 // системні події часу (ті самі, що в `CurrentDateRefresh`), годинник і календар — усе передається явно.
 //
-// - `start()` при запуску: реєструє категорію з кнопкою «Перемкнути», лагодить дублікати UUID
+// - `start()` при запуску: реєструє категорії з кнопками «Перемкнути» й «Нагадати через N», лагодить дублікати UUID
 //   (порядок за `createdAt`, зміни зберігаються), читає дозвіл і перепланує.
 // - `refresh()` — при переході в `active`: перечитує дозвіл (могли увімкнути в Параметрах) і перепланує.
 // - Зміна поясу, системного часу, новий день — перепланування з новим годинником і календарем.
@@ -130,18 +130,19 @@ struct ReminderServiceTests {
             content.title = reminder.title
             content.body = reminder.body
             content.userInfo = reminder.payload.userInfo
-            content.categoryIdentifier = ReminderNotifications.categoryID
+            content.categoryIdentifier = ReminderNotifications.categoryID(for: reminder.snooze)
             return UNNotificationRequest(identifier: reminder.id, content: content, trigger: nil)
         }
     }
 
     // MARK: - Запуск
 
-    @Test func startRegistersToggleCategory() async {
+    // Без правил реєструється лише стара категорія з «Перемкнути»; які категорії з «Нагадати через N»
+    // реєструються з правилами — у `ReminderCategoryRegistrationTests`.
+    @Test func startWithoutRulesRegistersOnlyLegacyCategory() async {
         await service.start()
 
-        let category = center.categories.first { $0.identifier == ReminderNotifications.categoryID }
-        #expect(category?.actions.map(\.identifier) == [ReminderNotifications.toggleActionID])
+        #expect(center.categories.map(\.identifier) == ["reminder"])
     }
 
     @Test func startSchedulesPlanForStoredSwitches() async throws {

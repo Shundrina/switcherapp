@@ -11,7 +11,6 @@ final class ReminderService {
 
     @ObservationIgnored private let context: ModelContext
     @ObservationIgnored private let authorization: any NotificationAuthorizing
-    @ObservationIgnored private let center: any ReminderNotificationCenter
     @ObservationIgnored private let scheduler: ReminderScheduler
     @ObservationIgnored private let now: () -> Date
     @ObservationIgnored private let calendar: () -> Calendar
@@ -27,7 +26,6 @@ final class ReminderService {
         calendar: @escaping () -> Calendar = { .current }
     ) {
         context = container.mainContext
-        self.center = center
         self.authorization = authorization
         scheduler = ReminderScheduler(center: center)
         self.now = now
@@ -39,7 +37,6 @@ final class ReminderService {
 
     func start() async {
         repairIdentitiesIfNeeded()
-        await center.setNotificationCategories([ReminderNotifications.category])
         permission = await authorization.permission()
         await reschedule()
     }
@@ -58,15 +55,26 @@ final class ReminderService {
         await reschedule()
     }
 
+    /// Кнопки «Перемкнути» й «Нагадати через N»; решту відповідей (натискання на сповіщення, закриття)
+    /// тут не обробляють.
     func handleNotificationResponse(actionIdentifier: String, userInfo: [AnyHashable: Any]) async {
-        guard actionIdentifier == ReminderNotifications.toggleActionID,
-              let payload = ReminderPayload(userInfo: userInfo)
-        else { return }
-        repairIdentitiesIfNeeded()
-        // Не вдалося зберегти — перемикання лишається в контексті й збережеться автозбереженням.
-        try? ReminderToggle.perform(userInfo: userInfo, in: context, at: now())
-        await scheduler.removeDelivered(forSwitch: payload.switchID)
-        await reschedule()
+        guard let payload = ReminderPayload(userInfo: userInfo) else { return }
+        if actionIdentifier == ReminderNotifications.toggleActionID {
+            repairIdentitiesIfNeeded()
+            // Не вдалося зберегти — перемикання лишається в контексті й збережеться автозбереженням.
+            try? ReminderToggle.perform(userInfo: userInfo, in: context, at: now())
+            await scheduler.removeDelivered(forSwitch: payload.switchID)
+            await reschedule()
+        } else if let snooze = ReminderSnooze(actionID: actionIdentifier) {
+            repairIdentitiesIfNeeded()
+            do {
+                guard try ReminderSnoozeAction.perform(snooze, userInfo: userInfo, in: context, at: now())
+                else { return }
+            } catch {
+                // Не вдалося зберегти — відкладення лишається в контексті й збережеться автозбереженням.
+            }
+            await reschedule()
+        }
     }
 
     func didDelete(switchID: UUID) async {

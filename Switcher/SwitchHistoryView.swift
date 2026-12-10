@@ -74,6 +74,9 @@ struct SwitchHistoryView: View {
         .onChange(of: item.name) {
             Task { await reminders?.reschedule() }
         }
+        // Назва чи примітка, що редагується, — незбережені зміни: натискання сповіщення їх не перериває.
+        .tracksUnsavedChanges(isEditing)
+        .closesOnNotificationTap { isConfirmingDeletion = false }
         .alert(SwitchDeletion.confirmationTitle(for: item.name), isPresented: $isConfirmingDeletion) {
             Button(SwitchDeletion.confirmButtonTitle, role: .destructive) {
                 isDeletionConfirmed = true

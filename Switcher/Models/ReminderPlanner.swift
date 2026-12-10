@@ -15,6 +15,9 @@ nonisolated struct ReminderRuleSnapshot: Equatable, Sendable {
     let repeatsUntilToggled: Bool
     let repeatIntervalAmount: Int
     let repeatIntervalUnit: ReminderRepeatUnit
+    /// Див. `ReminderRule.snoozedAt`.
+    let snoozedAt: Date?
+    let snoozeMinutes: Int
     let editedAt: Date
 
     /// Значення за замовчуванням — ті самі, що в `ReminderRule`.
@@ -23,7 +26,8 @@ nonisolated struct ReminderRuleSnapshot: Equatable, Sendable {
          repeats: Bool, repeatCount: Int = ReminderRepeatSettings.standard.count,
          repeatsUntilToggled: Bool = ReminderRepeatSettings.standard.untilToggled,
          repeatIntervalAmount: Int = ReminderRepeatSettings.standard.intervalAmount,
-         repeatIntervalUnit: ReminderRepeatUnit = ReminderRepeatSettings.standard.intervalUnit, editedAt: Date) {
+         repeatIntervalUnit: ReminderRepeatUnit = ReminderRepeatSettings.standard.intervalUnit,
+         snoozedAt: Date? = nil, snoozeMinutes: Int = 0, editedAt: Date) {
         self.id = id
         self.kind = kind
         self.condition = condition
@@ -37,6 +41,8 @@ nonisolated struct ReminderRuleSnapshot: Equatable, Sendable {
         self.repeatsUntilToggled = repeatsUntilToggled
         self.repeatIntervalAmount = repeatIntervalAmount
         self.repeatIntervalUnit = repeatIntervalUnit
+        self.snoozedAt = snoozedAt
+        self.snoozeMinutes = snoozeMinutes
         self.editedAt = editedAt
     }
 
@@ -44,6 +50,11 @@ nonisolated struct ReminderRuleSnapshot: Equatable, Sendable {
         let settings = ReminderRepeatSettings(count: repeatCount, untilToggled: repeatsUntilToggled,
                                               intervalAmount: repeatIntervalAmount, intervalUnit: repeatIntervalUnit)
         return repeats && settings.isValid ? settings : nil
+    }
+
+    /// Кнопка «Нагадати через N» у сповіщеннях правила.
+    var snooze: ReminderSnooze {
+        ReminderSnooze(repeats: plannedRepeats)
     }
 }
 
@@ -68,7 +79,8 @@ extension ReminderSwitchSnapshot {
                     unit: rule.unit, hour: rule.hour, minute: rule.minute, weekdays: rule.weekdays,
                     repeats: rule.repeats, repeatCount: rule.repeatCount,
                     repeatsUntilToggled: rule.repeatsUntilToggled, repeatIntervalAmount: rule.repeatIntervalAmount,
-                    repeatIntervalUnit: rule.repeatIntervalUnit, editedAt: rule.editedAt
+                    repeatIntervalUnit: rule.repeatIntervalUnit, snoozedAt: rule.snoozedAt,
+                    snoozeMinutes: rule.snoozeMinutes, editedAt: rule.editedAt
                 )
             }
         )
@@ -76,15 +88,19 @@ extension ReminderSwitchSnapshot {
 }
 
 /// Стан перемикача на момент планування: дія «Перемкнути» ставить протилежний (див. `ReminderToggle`).
+/// `ruleID` — яке правило відкладає «Нагадати»; у сповіщень, запланованих до цієї кнопки, його немає.
 nonisolated struct ReminderPayload: Equatable, Sendable {
     let switchID: UUID
+    let ruleID: UUID?
     let wasOn: Bool
 
     private static let switchIDKey = "switchID"
+    private static let ruleIDKey = "ruleID"
     private static let wasOnKey = "wasOn"
 
-    init(switchID: UUID, wasOn: Bool) {
+    init(switchID: UUID, ruleID: UUID? = nil, wasOn: Bool) {
         self.switchID = switchID
+        self.ruleID = ruleID
         self.wasOn = wasOn
     }
 
@@ -93,12 +109,15 @@ nonisolated struct ReminderPayload: Equatable, Sendable {
               let switchID = UUID(uuidString: idText),
               let wasOn = userInfo[Self.wasOnKey] as? Bool
         else { return nil }
-        self.init(switchID: switchID, wasOn: wasOn)
+        let ruleID = (userInfo[Self.ruleIDKey] as? String).flatMap(UUID.init(uuidString:))
+        self.init(switchID: switchID, ruleID: ruleID, wasOn: wasOn)
     }
 
     /// Лише типи списку властивостей: UUID записано рядком.
     var userInfo: [AnyHashable: Any] {
-        [Self.switchIDKey: switchID.uuidString, Self.wasOnKey: wasOn]
+        var userInfo: [AnyHashable: Any] = [Self.switchIDKey: switchID.uuidString, Self.wasOnKey: wasOn]
+        userInfo[Self.ruleIDKey] = ruleID?.uuidString
+        return userInfo
     }
 }
 
@@ -109,6 +128,8 @@ nonisolated struct PlannedReminder: Equatable, Sendable {
     let title: String
     let body: String
     let payload: ReminderPayload
+    /// Кнопка «Нагадати через N» сповіщення.
+    let snooze: ReminderSnooze
     /// Повторюваний календарний запит без календаря й поясу — iOS спрацьовує за годинником телефона.
     /// Тоді `date` — лише найближче спрацювання (для порядку й ліміту). `nil` — разовий запит на `date`.
     var repeatingClock: DateComponents? = nil
@@ -124,11 +145,12 @@ nonisolated enum ReminderPlanner {
     /// шукаються збіги, повтори яких ще тривають.
     static let atTimeWindowDays = 7
 
-    /// Що лишається, коли нагадувань більше за `limit`: спершу повторювані перші нагадування «у певний час»
-    /// (вони не закінчуються, тож без них пропало б саме нагадування), потім решта перших нагадувань, потім
-    /// скінченні повтори, і вже на решту місць — повтори «поки не перемкну»: так безкінечне правило
-    /// не витісняє чужих нагадувань.
+    /// Що лишається, коли нагадувань більше за `limit`: спершу відкладені («Нагадати через N» натиснули
+    /// навмисно), потім повторювані перші нагадування «у певний час» (вони не закінчуються, тож без них
+    /// пропало б саме нагадування), потім решта перших нагадувань, потім скінченні повтори, і вже на решту
+    /// місць — повтори «поки не перемкну»: так безкінечне правило не витісняє чужих нагадувань.
     private enum Priority: Int, Comparable {
+        case snoozed
         case repeatingFirst
         case first
         case finiteRepeat
@@ -147,6 +169,7 @@ nonisolated enum ReminderPlanner {
     /// Понад `limit` — відбір за `Priority`, у межах групи найраніші. Хвилини й години — абсолютний час,
     /// дні — календар (та сама година на годиннику). Якщо перше нагадування настало не пізніше за `editedAt`,
     /// це «запізніле правило»: нагадування через `lateDelay` після зміни, у тексті — фактичний прожитий час.
+    /// Натиснуте «Нагадати через N» дає одне відкладене нагадування `….snooze` замість решти повторів.
     static func plan(for switches: [ReminderSwitchSnapshot], now: Date = .now,
                      calendar: Calendar = .current) -> [PlannedReminder] {
         let candidates = switches.flatMap { item in
@@ -184,7 +207,19 @@ nonisolated enum ReminderPlanner {
         let firstDate = isLate ? rule.editedAt.addingTimeInterval(lateDelay) : dueDate
 
         let title = ReminderFormatting.title(name: item.name)
-        let payload = ReminderPayload(switchID: item.id, wasOn: item.isOn)
+        let payload = ReminderPayload(switchID: item.id, ruleID: rule.id, wasOn: item.isOn)
+        let idPrefix = "reminder.\(item.id.uuidString).\(rule.id.uuidString)"
+        func candidate(id: String, date: Date, elapsed: String, priority: Priority) -> Candidate {
+            let reminder = PlannedReminder(
+                id: id,
+                date: date,
+                title: title,
+                body: ReminderFormatting.body(condition: rule.condition, elapsed: elapsed),
+                payload: payload,
+                snooze: rule.snooze
+            )
+            return Candidate(reminder: reminder, priority: priority)
+        }
         func candidate(_ index: Int, extraMinutes: Int, priority: Priority) -> Candidate {
             let date = firstDate.addingTimeInterval(Double(extraMinutes) * 60)
             // Для днів — цілі календарні дні до самого нагадування: повтор через 120 год чи «поки не перемкну»
@@ -192,14 +227,27 @@ nonisolated enum ReminderPlanner {
             let elapsed = isLate || rule.unit == .days
                 ? ReminderFormatting.elapsed(from: reference, to: date, unit: rule.unit, calendar: calendar)
                 : ReminderFormatting.elapsed(amount: rule.amount, unit: rule.unit, extraMinutes: extraMinutes)
-            let reminder = PlannedReminder(
-                id: "reminder.\(item.id.uuidString).\(rule.id.uuidString).\(index)",
-                date: date,
-                title: title,
-                body: ReminderFormatting.body(condition: rule.condition, elapsed: elapsed),
-                payload: payload
-            )
-            return Candidate(reminder: reminder, priority: priority)
+            return candidate(id: "\(idPrefix).\(index)", date: date, elapsed: elapsed, priority: priority)
+        }
+
+        // Відкладене замінює перше нагадування з повторами: після нього тиша до перемикання, а «поки не
+        // перемкну» йде далі від нього. Текст — прожитий час на момент спрацювання. «Нагадати» раніше за перше
+        // нагадування циклу натиснули на сповіщенні минулого циклу (`wasOn` випадково збігся) — його не враховуємо.
+        if let snooze = activeSnooze(of: rule, item: item), snooze.at >= firstDate {
+            func snoozed(_ id: String, date: Date, priority: Priority) -> Candidate {
+                candidate(id: id, date: date,
+                          elapsed: ReminderFormatting.elapsed(from: reference, to: date, unit: rule.unit,
+                                                              calendar: calendar),
+                          priority: priority)
+            }
+            let first = snoozed("\(idPrefix).snooze", date: snooze.until, priority: .snoozed)
+            guard let settings = rule.plannedRepeats, settings.untilToggled else { return [first] }
+            let chain = repeatIndices(settings, of: snooze.until, now: now).map { index in
+                snoozed("\(idPrefix).snooze.\(index)",
+                        date: snooze.until.addingTimeInterval(Double(index * settings.intervalMinutes) * 60),
+                        priority: .endlessRepeat)
+            }
+            return [first] + chain
         }
 
         let first = candidate(0, extraMinutes: 0, priority: .first)
@@ -244,7 +292,8 @@ nonisolated enum ReminderPlanner {
                 date: date,
                 title: ReminderFormatting.title(name: item.name),
                 body: ReminderFormatting.atTimeBody(condition: rule.condition, isOn: item.isOn),
-                payload: ReminderPayload(switchID: item.id, wasOn: item.isOn),
+                payload: ReminderPayload(switchID: item.id, ruleID: rule.id, wasOn: item.isOn),
+                snooze: rule.snooze,
                 repeatingClock: clock
             )
         }
@@ -265,14 +314,39 @@ nonisolated enum ReminderPlanner {
             }
         }
         let firsts = firstReminders.map { Candidate(reminder: $0, priority: .repeatingFirst) }
-        guard let settings else { return firsts }
+
+        // Відкладене гасить повтори свого збігу (останнього не пізніше за натискання «Нагадати»); після нього —
+        // тиша до наступного збігу, а «поки не перемкну» йде від нього далі, теж строго до наступного збігу.
+        // Відкладене, що припало б на наступний збіг чи пізніше, не ставиться: нагадає сам збіг.
+        var snoozedMatch: Date?
+        var snoozed: [Candidate] = []
+        if let snooze = activeSnooze(of: rule, item: item),
+           let aroundStart = calendar.date(byAdding: .day, value: -(atTimeWindowDays + 1), to: snooze.at),
+           let aroundEnd = calendar.date(byAdding: .day, value: atTimeWindowDays + 1, to: snooze.at) {
+            let around = Self.matches(of: rule, on: weekdays, from: aroundStart, through: aroundEnd, calendar: calendar)
+            snoozedMatch = around.last { $0 <= snooze.at }
+            let nextMatch = around.first { $0 > (snoozedMatch ?? snooze.at) } ?? .distantFuture
+            if snooze.until < nextMatch {
+                snoozed.append(Candidate(reminder: reminder(id: "\(idPrefix).snooze", date: snooze.until),
+                                         priority: .snoozed))
+                if let settings, settings.untilToggled {
+                    for index in repeatIndices(settings, of: snooze.until, now: now) {
+                        let date = snooze.until.addingTimeInterval(Double(index * settings.intervalMinutes) * 60)
+                        guard date < nextMatch else { break }
+                        snoozed.append(Candidate(reminder: reminder(id: "\(idPrefix).snooze.\(index)", date: date),
+                                                 priority: .endlessRepeat))
+                    }
+                }
+            }
+        }
+        guard let settings else { return firsts + snoozed }
 
         // Дати повторів правила зростають від збігу до збігу, а в ліміт потрапляють найраніші, тож більше
         // за `limit` майбутніх повторів одного правила не знадобиться: «поки не перемкну» на щохвилинне
         // щоденне правило інакше дало б ~500 нагадувань із текстами при кожному плануванні.
         let interval = Double(settings.intervalMinutes) * 60
         var repeats: [Candidate] = []
-        collecting: for match in matches {
+        collecting: for match in matches where match != snoozedMatch {
             // Перемкнули о T чи пізніше — повтори цього збігу вже ні до чого.
             guard match >= rule.editedAt, !(item.lastToggledAt.map { $0 >= match } ?? false) else { continue }
             let nextMatch = allMatches.first { $0 > match } ?? .distantFuture
@@ -287,7 +361,17 @@ nonisolated enum ReminderPlanner {
                 if repeats.count == limit { break collecting }
             }
         }
-        return firsts + repeats
+        return firsts + snoozed + repeats
+    }
+
+    /// Відкладене нагадування правила: натискання «Нагадати» (`at`) і мить спрацювання (`until`). Перемикання
+    /// чи зміна правила після натискання його скасовують.
+    private static func activeSnooze(of rule: ReminderRuleSnapshot,
+                                     item: ReminderSwitchSnapshot) -> (at: Date, until: Date)? {
+        guard let snoozedAt = rule.snoozedAt, rule.snoozeMinutes > 0, rule.editedAt <= snoozedAt,
+              !(item.lastToggledAt.map { $0 > snoozedAt } ?? false)
+        else { return nil }
+        return (snoozedAt, snoozedAt.addingTimeInterval(Double(rule.snoozeMinutes) * 60))
     }
 
     /// «Поки не перемкну» — `limit` найближчих після `now`: більше в ліміт не влізе, а наступне

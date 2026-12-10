@@ -3,11 +3,13 @@ import SwiftUI
 import UIKit
 import UserNotifications
 
-/// Спільні для застосунку сховище й нагадування. Один екземпляр на процес — у `AppDelegate`, бо дія
-/// «Перемкнути» може прийти, коли застосунок запущено у фоні й жодного екрана ще немає.
+/// Спільні для застосунку сховище, нагадування й перехід до перемикача зі сповіщення. Один екземпляр
+/// на процес — у `AppDelegate`, бо дія «Перемкнути» може прийти, коли застосунок запущено у фоні й жодного
+/// екрана ще немає.
 final class AppServices {
     let container: ModelContainer
     let reminders: ReminderService
+    let router = NotificationRouter()
     /// Центр сповіщень у пам'яті — лише в тестовому режимі (для `PendingRemindersProbe`).
     let inMemoryCenter: InMemoryNotificationCenter?
 
@@ -37,6 +39,24 @@ final class AppServices {
                 container: container, center: center, authorization: FixedNotificationAuthorization(permission)
             )
         }
+    }
+
+    /// Натискання на сповіщення нагадування відкриває екран перемикача; кнопки обробляють нагадування.
+    func handleNotificationResponse(actionIdentifier: String, userInfo: [AnyHashable: Any]) async {
+        if actionIdentifier == UNNotificationDefaultActionIdentifier,
+           let payload = ReminderPayload(userInfo: userInfo) {
+            router.open(switchID: payload.switchID)
+        }
+        await reminders.handleNotificationResponse(actionIdentifier: actionIdentifier, userInfo: userInfo)
+    }
+
+    /// Тестовий хук `-UITestingNotificationTapOnActivate`: натискання на сповіщення перемикача з цією назвою
+    /// тим самим шляхом, що й у делегаті. Такого перемикача немає — як сповіщення вже видаленого.
+    func simulateNotificationTap(switchName: String) async {
+        let item = (try? container.mainContext.fetch(FetchDescriptor<SwitchItem>()))?.first { $0.name == switchName }
+        let payload = ReminderPayload(switchID: item?.uuid ?? UUID(), wasOn: item?.isOn ?? false)
+        await handleNotificationResponse(actionIdentifier: UNNotificationDefaultActionIdentifier,
+                                         userInfo: payload.userInfo)
     }
 }
 
@@ -82,7 +102,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         _ center: UNUserNotificationCenter,
         didReceive response: UNNotificationResponse
     ) async {
-        await services.reminders.handleNotificationResponse(
+        await services.handleNotificationResponse(
             actionIdentifier: response.actionIdentifier,
             userInfo: response.notification.request.content.userInfo
         )

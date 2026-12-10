@@ -99,7 +99,7 @@ struct ReminderRepeatAfterDurationPlannerTests {
         ])
         #expect(result.map(\.id) == (0...5).map { id($0) })
         #expect(result.allSatisfy { $0.title == "Газ горить" })
-        #expect(result.allSatisfy { $0.payload == ReminderPayload(switchID: gasID, wasOn: true) })
+        #expect(result.allSatisfy { $0.payload == ReminderPayload(switchID: gasID, ruleID: fixedUUID(1), wasOn: true) })
     }
 
     @Test func singleRepeat() {

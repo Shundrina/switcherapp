@@ -105,6 +105,10 @@ final class ReminderRule {
     /// «Через певний час»: якщо перше нагадування на цю мить уже минуло — «запізніле правило».
     /// «У певний час»: збіги, раніші за цю мить, пропускаються разом із повторами.
     var editedAt: Date = Date.now
+    /// Мить натискання «Нагадати через N» на сповіщенні цього правила; `snoozeMinutes` — N у хвилинах.
+    /// Перемикання чи зміна правила після цієї миті скасовують відкладення.
+    var snoozedAt: Date? = nil
+    var snoozeMinutes: Int = 0
     var item: SwitchItem?
 
     /// `repeats: nil` — `ReminderUnit.repeatsByDefault`.

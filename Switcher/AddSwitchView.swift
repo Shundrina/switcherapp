@@ -6,8 +6,8 @@ struct AddSwitchView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var name = ""
-    @State private var icon = SwitchIcon.check
-    @State private var tone = SwitchTone.amber
+    @State private var icon = Self.initialIcon
+    @State private var tone = Self.initialTone
     @State private var previewIsOn = LaunchOptions.current.addPreview.startsOn
     @State private var isNameFocused = false
     @State private var note = ""
@@ -15,6 +15,14 @@ struct AddSwitchView: View {
 
     private var savedName: String {
         SwitchName.forSaving(name)
+    }
+
+    private static let initialIcon = SwitchIcon.check
+    private static let initialTone = SwitchTone.amber
+
+    /// Щойно відкрите вікно — без змін: натискання сповіщення його закриває.
+    private var hasChanges: Bool {
+        !name.isEmpty || !note.isEmpty || icon != Self.initialIcon || tone != Self.initialTone
     }
 
     var body: some View {
@@ -98,6 +106,7 @@ struct AddSwitchView: View {
         .tint(Theme.ink)
         .presentationBackground(Theme.background)
         .presentationDragIndicator(.visible)
+        .tracksUnsavedChanges(hasChanges)
         .task {
             // Картка-зразок сама вмикається й вимикається, щоб показати обидва стани.
             guard LaunchOptions.current.addPreview.togglesItself(reduceMotion: reduceMotion) else { return }

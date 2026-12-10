@@ -11,6 +11,7 @@ struct ContentView: View {
     @State private var deletionTitle = ""
     @Environment(\.now) private var now
     @Environment(ReminderService.self) private var reminders: ReminderService?
+    @Environment(NotificationRouter.self) private var router: NotificationRouter?
     @Environment(\.dynamicTypeSize) private var typeSize
 
     private var onCount: Int {
@@ -31,7 +32,11 @@ struct ContentView: View {
             .navigationTitle("Перемикачі")
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(item: $selectedItem) { item in
+                // Інший перемикач зі сповіщення — новий екран, без стану попереднього (відкритих вікон, редагування).
+                // `uuid`, а не `persistentModelID`: той до першого збереження тимчасовий, і екран нового перемикача
+                // після збереження створився б наново.
                 SwitchHistoryView(item: item)
+                    .id(item.uuid)
             }
             .sheet(isPresented: $isAddingSwitch) {
                 AddSwitchView()
@@ -46,8 +51,28 @@ struct ContentView: View {
             } message: { _ in
                 Text(SwitchDeletion.confirmationMessage)
             }
+            // `initial`: сповіщення могли натиснути, коли списку ще не було (запуск, онбординг).
+            .onChange(of: router?.pendingSwitchID, initial: true) { _, switchID in
+                guard let router, let switchID else { return }
+                router.pendingSwitchID = nil
+                openFromNotification(switchID, router: router)
+            }
         }
         .tint(Theme.ink)
+    }
+
+    private func openFromNotification(_ switchID: UUID, router: NotificationRouter) {
+        let target = items.first { $0.uuid == switchID }
+        switch NotificationNavigation.resolve(switchID: switchID, switchExists: target != nil,
+                                              hasUnsavedChanges: router.hasUnsavedChanges) {
+        case .stay:
+            return
+        case .showSwitch, .showList:
+            router.closeWindows()
+            isAddingSwitch = false
+            itemPendingDeletion = nil
+            selectedItem = target
+        }
     }
 
     private var isConfirmingDeletion: Binding<Bool> {

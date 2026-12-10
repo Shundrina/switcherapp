@@ -34,6 +34,8 @@ struct ReminderSection: View {
         .sheet(item: $editorTarget) { target in
             ReminderEditorView(item: item, target: target)
         }
+        // Вікно зі змінами тут не закриється: тоді натискання сповіщення нікуди не веде.
+        .closesOnNotificationTap { editorTarget = nil }
     }
 
     /// На великих розмірах шрифту — без дзвіночка й шеврона: уся ширина рядка для тексту, а опис повторів

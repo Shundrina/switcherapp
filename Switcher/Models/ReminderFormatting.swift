@@ -59,6 +59,12 @@ nonisolated enum ReminderFormatting {
         }
     }
 
+    /// «Нагадати через 10 хв»: число — як у правилі, без перерахунку в години.
+    static func snoozeButtonTitle(_ snooze: ReminderSnooze) -> String {
+        let unit = snooze.unit == .minutes ? "хв" : "год"
+        return "Нагадати через \(snooze.amount)" + nbsp + unit
+    }
+
     static func previewBody(condition: ReminderCondition, amount: Int, unit: ReminderUnit) -> String {
         body(condition: condition, elapsed: elapsed(amount: amount, unit: unit))
     }
