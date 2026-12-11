@@ -65,6 +65,18 @@ nonisolated enum ReminderFormatting {
         return "Нагадати через \(snooze.amount)" + nbsp + unit
     }
 
+    /// Рядок у вікні правила під прикладом сповіщення.
+    static func actionsHintLine(_ snooze: ReminderSnooze) -> String {
+        "Затисніть сповіщення, щоб побачити кнопки «\(ReminderNotifications.toggleButtonTitle)» і «"
+            + snoozeButtonTitle(snooze) + "»."
+    }
+
+    /// Разова картка-підказка на екрані перемикача, під заголовком «Перемикайте просто зі сповіщення».
+    static func actionsHintCardMessage(_ snooze: ReminderSnooze) -> String {
+        "Затисніть сповіщення — з'являться кнопки «\(ReminderNotifications.toggleButtonTitle)» і «"
+            + snoozeButtonTitle(snooze) + "»."
+    }
+
     static func previewBody(condition: ReminderCondition, amount: Int, unit: ReminderUnit) -> String {
         body(condition: condition, elapsed: elapsed(amount: amount, unit: unit))
     }
@@ -210,10 +222,10 @@ nonisolated enum ReminderFormatting {
             : "Повтори прийдуть \(when) Перемикання зупиняє їх."
     }
 
-    /// Те саме, що опис повторів у рядку правила, але від другої особи («поки не перемкнеш») і з «ще».
+    /// Те саме, що опис повторів у рядку правила, але на «ви» («поки не перемкнете») і з «ще».
     private static func summaryTail(repeats: Bool, settings: ReminderRepeatSettings) -> String {
         guard repeats, settings.isValid else { return "" }
-        return ", а далі " + repeatDescription(settings, space: nbsp, countPrefix: "ще ", stopVerb: "перемкнеш")
+        return ", а далі " + repeatDescription(settings, space: nbsp, countPrefix: "ще ", stopVerb: "перемкнете")
     }
 
     private static func afterDurationSummary(condition: ReminderCondition, amount: Int, unit: ReminderUnit,

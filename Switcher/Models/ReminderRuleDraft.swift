@@ -60,6 +60,11 @@ nonisolated struct ReminderRuleDraft: Equatable {
                                intervalAmount: repeatIntervalAmount, intervalUnit: repeatIntervalUnit)
     }
 
+    /// N кнопки «Нагадати через N» — як у сповіщеннях правила, яке з чернетки збережеться.
+    var snooze: ReminderSnooze {
+        ReminderSnooze(repeats: .planned(repeats: repeats, settings: repeatSettings))
+    }
+
     /// Некоректний час — замість речення підказка, що виправити.
     var summarySentence: String {
         guard isTimingValid else { return timingHint }

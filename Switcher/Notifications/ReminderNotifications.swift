@@ -3,6 +3,8 @@ import UserNotifications
 /// Не прив'язано до головного актора: делегат центру сповіщень читає це з будь-якого потоку.
 nonisolated enum ReminderNotifications {
     static let toggleActionID = "reminder.toggle"
+    /// Назва кнопки — і в підказках про кнопки (`ReminderFormatting.actionsHintLine`).
+    static let toggleButtonTitle = "Перемкнути"
     /// Категорія сповіщень, запланованих до кнопки «Нагадати», — лише з «Перемкнути». Лишається
     /// зареєстрованою, щоб уже показані сповіщення не втратили кнопки.
     static let legacyCategoryID = "reminder"
@@ -46,7 +48,7 @@ nonisolated enum ReminderNotifications {
     }
 
     private static var toggleAction: UNNotificationAction {
-        UNNotificationAction(identifier: toggleActionID, title: "Перемкнути", options: [])
+        UNNotificationAction(identifier: toggleActionID, title: toggleButtonTitle, options: [])
     }
 }
 

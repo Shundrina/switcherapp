@@ -49,7 +49,7 @@ nonisolated struct ReminderRuleSnapshot: Equatable, Sendable {
     var plannedRepeats: ReminderRepeatSettings? {
         let settings = ReminderRepeatSettings(count: repeatCount, untilToggled: repeatsUntilToggled,
                                               intervalAmount: repeatIntervalAmount, intervalUnit: repeatIntervalUnit)
-        return repeats && settings.isValid ? settings : nil
+        return .planned(repeats: repeats, settings: settings)
     }
 
     /// Кнопка «Нагадати через N» у сповіщеннях правила.

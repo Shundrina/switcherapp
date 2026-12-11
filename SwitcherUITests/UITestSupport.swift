@@ -71,10 +71,32 @@ enum AccessibilityID {
     static let addReminderButton = "addReminderButton"
     /// Рядок правила (кнопка, мітка — текст рядка, наприклад «Через 30 хв, коли увімкнено · 2 рази кожні 10 хв»).
     static let reminderRow = "reminderRow"
-    /// Напис «Сповіщення вимкнено» (лише коли дозвіл відмовлено).
+    /// Старий напис «Сповіщення вимкнено» під карткою правил — прибрано (гілка «Дозвіл і підказки»): замість нього
+    /// картка `notificationsDisabledCard`. Тести перевіряють, що його більше немає.
     static let notificationsDisabledNotice = "notificationsDisabledNotice"
-    /// Кнопка «Відкрити Параметри» під написом «Сповіщення вимкнено».
+    /// Стара кнопка «Відкрити Параметри» під тим написом — теж прибрано.
     static let openNotificationSettingsButton = "openNotificationSettingsButton"
+    // Картка «Сповіщення вимкнено» (лише коли дозвіл відмовлено): на головному — першим рядком списку, якщо хоч
+    // в одного перемикача є правило; на екрані перемикача — над правилами, якщо в нього є правила.
+    /// Уся картка — контейнер (`.accessibilityElement(children: .contain)`), щоб тести бачили її межі.
+    static let notificationsDisabledCard = "notificationsDisabledCard"
+    /// Заголовок «Нагадування не прийдуть».
+    static let notificationsDisabledCardTitle = "notificationsDisabledCardTitle"
+    /// Текст «Сповіщення для Switcher вимкнено в Параметрах.»
+    static let notificationsDisabledCardMessage = "notificationsDisabledCardMessage"
+    /// Кнопка «Відкрити Параметри».
+    static let notificationsDisabledCardSettingsButton = "notificationsDisabledCardSettingsButton"
+    /// Кнопка «Не зараз» — лише на головному.
+    static let notificationsDisabledCardNotNowButton = "notificationsDisabledCardNotNowButton"
+    // Разова картка-підказка про кнопки сповіщення на екрані перемикача під правилами (лише коли дозвіл є).
+    /// Уся картка — контейнер (`.accessibilityElement(children: .contain)`).
+    static let notificationActionsHintCard = "notificationActionsHintCard"
+    /// Заголовок «Перемикайте просто зі сповіщення».
+    static let notificationActionsHintTitle = "notificationActionsHintTitle"
+    /// Текст «Затисніть сповіщення — з'являться кнопки «Перемкнути» і «Нагадати через N».»
+    static let notificationActionsHintMessage = "notificationActionsHintMessage"
+    /// Кнопка «Зрозуміло».
+    static let notificationActionsHintDismissButton = "notificationActionsHintDismissButton"
     // Вікно правила (аркуш знизу)
     static let reminderEditorCancelButton = "reminderEditorCancelButton"
     static let reminderEditorSaveButton = "reminderEditorSaveButton"
@@ -99,6 +121,14 @@ enum AccessibilityID {
     static let reminderRepeatSettingsRow = "reminderRepeatSettingsRow"
     /// Рядок прикладу сповіщення внизу головного вікна: «Сповіщення: <назва> · <текст>».
     static let reminderNotificationPreview = "reminderNotificationPreview"
+    /// Рядок під прикладом сповіщення (лише коли дозвіл є): «Затисніть сповіщення, щоб побачити кнопки
+    /// «Перемкнути» і «Нагадати через N».»
+    static let reminderActionsHint = "reminderActionsHint"
+    /// Смужка над реченням-підсумком (лише коли дозвіл відмовлено): «Нагадування збережеться, але не прийде, доки
+    /// сповіщення для Switcher вимкнено.»
+    static let reminderEditorDisabledNotice = "reminderEditorDisabledNotice"
+    /// Кнопка «Відкрити Параметри» у смужці (мітка без шеврона «›»).
+    static let reminderEditorSettingsButton = "reminderEditorSettingsButton"
     // Екран «Повтори» (перехід усередині аркуша правила). Панель навігації — системна (рішення 2026-12-06):
     // кнопка «назад» з міткою «Нагадування» і заголовок «Повтори» — у ній; свого ідентифікатора на системну
     // кнопку не покласти, тож тести шукають її за міткою (`XCUIApplication.reminderRepeatBackButton`).

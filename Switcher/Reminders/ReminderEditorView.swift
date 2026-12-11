@@ -19,6 +19,8 @@ struct ReminderEditorView: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.dismiss) private var dismiss
     @Environment(ReminderService.self) private var reminders: ReminderService?
+    @Environment(NotificationHints.self) private var hints: NotificationHints?
+    @Environment(\.openURL) private var openURL
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.calendar) private var calendar
     @Environment(\.timeZone) private var timeZone
@@ -103,7 +105,13 @@ struct ReminderEditorView: View {
                     .dynamicTypeSize(...DynamicTypeSize.accessibility2)
                     .foregroundStyle(Theme.ink)
                     .padding(.horizontal, 4)
-                summaryCard(identifier: "reminderSummary")
+                // Смужка — до того, як людина щось налаштує: зберегти можна, але нагадування не прийде.
+                VStack(alignment: .leading, spacing: 12) {
+                    if reminders?.permission.showsDisabledNotice == true {
+                        disabledStrip
+                    }
+                    summaryCard(identifier: "reminderSummary")
+                }
                 OptionRow(
                     options: [ReminderKind.afterDuration, .atTime],
                     selection: $draft.kind,
@@ -131,7 +139,13 @@ struct ReminderEditorView: View {
                 }
                 repeatCard
                 if draft.isTimingValid {
-                    preview
+                    VStack(alignment: .leading, spacing: 8) {
+                        preview
+                        // Лише з дозволом: без нього сповіщень, а отже й кнопок, не буде.
+                        if reminders?.permission == .allowed {
+                            actionsHint
+                        }
+                    }
                 }
                 if existingRule != nil {
                     Button(role: .destructive, action: deleteRule) {
@@ -227,7 +241,7 @@ struct ReminderEditorView: View {
                     identifier: { "reminderRepeatCountOption_\($0.rawValue)" }
                 )
                 if draft.repeatsUntilToggled {
-                    note("iPhone тримає до 64 сповіщень наперед, тож повтори поповнюються, коли відкриваєш застосунок.")
+                    note("iPhone тримає до 64 сповіщень наперед, тож повтори поповнюються, коли ви відкриваєте застосунок.")
                         .accessibilityIdentifier("reminderRepeatUntilToggledNote")
                 } else {
                     // На великих розмірах шрифту підпис — під полем: поруч «першого» не влазить і рветься
@@ -449,6 +463,64 @@ struct ReminderEditorView: View {
             .accessibilityIdentifier("reminderNotificationPreview")
     }
 
+    /// Постійна підказка, що сповіщення треба затиснути; назва другої кнопки — з чернетки.
+    private var actionsHint: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            // На великих розмірах шрифту — без значка: уся ширина для тексту, щоб ««Перемкнути»» не рвалося.
+            if !typeSize.isAccessibilitySize {
+                Image(systemName: "hand.tap")
+                    .accessibilityHidden(true)
+            }
+            Text(ReminderFormatting.actionsHintLine(draft.snooze))
+                .wrapsWholeWords()
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("reminderActionsHint")
+        }
+        .font(.footnote)
+        .foregroundStyle(Theme.muted)
+        .padding(.horizontal, 4)
+    }
+
+    /// Без дозволу на сповіщення: правило збережеться, але не прийде.
+    private var disabledStrip: some View {
+        HStack(alignment: .top, spacing: 12) {
+            if !typeSize.isAccessibilitySize {
+                NotificationsDisabledBubble(size: 32)
+            }
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Нагадування збережеться, але не прийде, доки сповіщення для Switcher вимкнено.")
+                    .wrapsWholeWords()
+                    .font(.subheadline)
+                    .foregroundStyle(Theme.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("reminderEditorDisabledNotice")
+                Button {
+                    if let url = URL(string: UIApplication.openNotificationSettingsURLString) {
+                        openURL(url)
+                    }
+                } label: {
+                    HStack(spacing: 4) {
+                        Text("Відкрити Параметри")
+                            .wrapsWholeWords()
+                            .font(.subheadline.weight(.semibold))
+                        Image(systemName: "chevron.right")
+                            .font(.caption.weight(.bold))
+                    }
+                    .foregroundStyle(Theme.ink)
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Відкрити Параметри")
+                .accessibilityIdentifier("reminderEditorSettingsButton")
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 12)
+        .background(Theme.surface, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+    }
+
     private func field(_ title: String, @ViewBuilder content: () -> some View) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(title)
@@ -467,6 +539,8 @@ struct ReminderEditorView: View {
             let rule = draft.makeRule(at: .now)
             modelContext.insert(rule)
             rule.item = item
+            // Нове правило повертає на головний картку «Сповіщення вимкнено», відкладену «Не зараз».
+            hints?.didSaveNewRule()
         }
         try? modelContext.save()
         dismiss()

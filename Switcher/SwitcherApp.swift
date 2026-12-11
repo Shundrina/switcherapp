@@ -15,6 +15,7 @@ struct SwitcherApp: App {
                 // У тестовому режимі `@AppStorage` пише в окремий набір, а не в налаштування користувача.
                 .defaultAppStorage(launchOptions.userDefaults)
                 .environment(appDelegate.services.reminders)
+                .environment(appDelegate.services.hints)
                 .environment(appDelegate.services.router)
                 .overlay(alignment: .topLeading) {
                     if let center = appDelegate.services.inMemoryCenter {

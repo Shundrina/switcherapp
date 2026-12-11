@@ -44,6 +44,8 @@ nonisolated struct LaunchOptions: Equatable {
     let addPreview: AddPreview
     let notifications: Notifications
     let resetsEmptyStateToggle: Bool
+    /// «Не зараз» і «Зрозуміло» з попереднього запуску в тестовому наборі налаштувань скидаються.
+    let resetsNotificationHints: Bool
     let defaultsSuiteName: String?
     let notificationTapSwitchName: String?
 
@@ -61,6 +63,7 @@ nonisolated struct LaunchOptions: Equatable {
             addPreview = .autoToggling
             notifications = isUnitTestHost ? .inMemory(permission: .allowed) : .system
             resetsEmptyStateToggle = false
+            resetsNotificationHints = false
             defaultsSuiteName = nil
             notificationTapSwitchName = nil
             return
@@ -70,6 +73,7 @@ nonisolated struct LaunchOptions: Equatable {
         onboarding = flags.contains(Self.showOnboardingArgument) ? .shown : .skipped
         notifications = .inMemory(permission: flags.contains(Self.notificationsDeniedArgument) ? .denied : .allowed)
         resetsEmptyStateToggle = flags.contains(Self.resetEmptyStateToggleArgument)
+        resetsNotificationHints = true
         defaultsSuiteName = Self.uiTestingDefaultsSuiteName
         notificationTapSwitchName = arguments.dropFirst()
             .firstIndex(of: Self.notificationTapOnActivateArgument)

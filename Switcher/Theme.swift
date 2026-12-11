@@ -21,6 +21,10 @@ enum Theme {
     /// на білому тлі й кольоровій картці має замалий контраст, тож свій: не менше 4,5:1 на `surface`
     /// і `background` в обох темах.
     static let warning = Color(light: 0xC62828, dark: 0xFF6B6B)
+    /// Мініатюра сповіщення в підказці про кнопки (`NotificationActionsHintCard`): у темній темі світліша за
+    /// `surface` і з помітною рамкою — інакше майже зливається з тлом картки, а тінь у темряві не видно.
+    nonisolated static let notificationPreviewFill = Color(light: 0xFFFFFF, dark: 0x2C3038)
+    nonisolated static let notificationPreviewBorder = Color(light: 0xE3E5E9, dark: 0x4A505C)
     /// Попередження на кольоровій картці: темно-червоний, не менше 4,5:1 на кожному `SwitchTone`.
     static let warningOnTone = Color(hex: 0x7A1010)
 }

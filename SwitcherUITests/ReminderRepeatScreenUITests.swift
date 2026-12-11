@@ -180,7 +180,7 @@ final class ReminderRepeatScreenUITests: XCTestCase {
     /// Головне вікно: речення за замовчуванням, приклад сповіщення «… · Увімкнено вже 30 хв» → «Через» порожнє —
     /// підказка «Вкажіть число від 1 до 120», рядка прикладу сповіщення немає → 45 → «через 45 хв», приклад
     /// «… · Увімкнено вже 45 хв» → «Завжди» → «після останнього перемикання» → екран «Повтори»: «Поки не перемкну» —
-    /// речення там і після «‹ Нагадування» на головному вікні з «кожні 10 хв, поки не перемкнеш» → вимкнути
+    /// речення там і після «‹ Нагадування» на головному вікні з «кожні 10 хв, поки не перемкнете» → вимкнути
     /// «Повторювати» → «Нагадаю один раз через 45 хв…» → «У певний час» → «Нагадаю о 09:00 щодня.» → зняти
     /// всі дні → «Виберіть хоча б один день».
     @MainActor
@@ -215,7 +215,7 @@ final class ReminderRepeatScreenUITests: XCTestCase {
         let untilToggled = countOption("untilToggled", in: app)
         app.revealInReminderSheet(untilToggled)
         select(untilToggled, what: "«Поки не перемкну»")
-        let untilToggledSentence = "Нагадаю через 45 хв після останнього перемикання, а далі кожні 10 хв, поки не перемкнеш."
+        let untilToggledSentence = "Нагадаю через 45 хв після останнього перемикання, а далі кожні 10 хв, поки не перемкнете."
         expectSummary(untilToggledSentence, app.anyElement(AccessibilityID.reminderRepeatSummary), on: "екрані «Повтори»")
         app.closeReminderRepeatSettings()
         expectSummary(untilToggledSentence, summary)

@@ -79,6 +79,11 @@ nonisolated struct ReminderRepeatSettings: Equatable, Sendable {
     var intervalMinutes: Int {
         intervalAmount * intervalUnit.minutes
     }
+
+    /// Повтори, які планувальник справді планує: увімкнені й з коректними числами.
+    static func planned(repeats: Bool, settings: ReminderRepeatSettings) -> ReminderRepeatSettings? {
+        repeats && settings.isValid ? settings : nil
+    }
 }
 
 /// Тип, умова й одиниці зберігаються сирими рядками; невідоме збережене значення читається
@@ -162,6 +167,11 @@ final class ReminderRule {
     var repeatSettings: ReminderRepeatSettings {
         ReminderRepeatSettings(count: repeatCount, untilToggled: repeatsUntilToggled,
                                intervalAmount: repeatIntervalAmount, intervalUnit: repeatIntervalUnit)
+    }
+
+    /// Кнопка «Нагадати через N» у сповіщеннях правила — те саме, що планує `ReminderRuleSnapshot.snooze`.
+    var snooze: ReminderSnooze {
+        ReminderSnooze(repeats: .planned(repeats: repeats, settings: repeatSettings))
     }
 
     var summary: String {

@@ -9,6 +9,8 @@ import UserNotifications
 final class AppServices {
     let container: ModelContainer
     let reminders: ReminderService
+    /// Ті самі, що в `reminders.hints`.
+    let hints: NotificationHints
     let router = NotificationRouter()
     /// Центр сповіщень у пам'яті — лише в тестовому режимі (для `PendingRemindersProbe`).
     let inMemoryCenter: InMemoryNotificationCenter?
@@ -18,6 +20,11 @@ final class AppServices {
         // а не в налаштуваннях користувача.
         if launchOptions.resetsEmptyStateToggle {
             launchOptions.userDefaults.removeObject(forKey: EmptyStateToggle.storageKey)
+        }
+        hints = NotificationHints(defaults: launchOptions.userDefaults)
+        // Тестовий набір налаштувань живе між запусками, а кожен екранний тест починає з чистого стану.
+        if launchOptions.resetsNotificationHints {
+            hints.reset()
         }
 
         do {
@@ -31,12 +38,13 @@ final class AppServices {
         case .system:
             let center = UNUserNotificationCenter.current()
             inMemoryCenter = nil
-            reminders = ReminderService(container: container, center: center, authorization: center)
+            reminders = ReminderService(container: container, center: center, authorization: center, hints: hints)
         case .inMemory(let permission):
             let center = InMemoryNotificationCenter()
             inMemoryCenter = center
             reminders = ReminderService(
-                container: container, center: center, authorization: FixedNotificationAuthorization(permission)
+                container: container, center: center, authorization: FixedNotificationAuthorization(permission),
+                hints: hints
             )
         }
     }

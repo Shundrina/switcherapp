@@ -63,6 +63,8 @@ struct ReminderServiceTests {
     let authorization = FakeNotificationAuthorization(status: .allowed)
     let systemEvents = NotificationCenter()
     let clock = MutableClock(now: TestClock.date(day: 11, hour: 8, minute: 5))
+    /// Свій набір UserDefaults: кнопки сповіщення не пишуть прапорець підказки в налаштування хоста.
+    let storage = TestDefaults()
     let service: ReminderService
     let ruleEditedAt = TestClock.date(day: 1, hour: 9, minute: 0)
 
@@ -72,7 +74,7 @@ struct ReminderServiceTests {
         let testClock = self.clock
         service = ReminderService(
             container: container, center: center, authorization: authorization, systemEvents: systemEvents,
-            now: { testClock.now }, calendar: { testClock.calendar }
+            now: { testClock.now }, calendar: { testClock.calendar }, hints: NotificationHints(defaults: storage.defaults)
         )
     }
 

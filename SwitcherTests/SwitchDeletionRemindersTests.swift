@@ -12,6 +12,8 @@ struct SwitchDeletionRemindersTests {
     var context: ModelContext { container.mainContext }
     let center = FakeNotificationCenter()
     let now = TestClock.date(day: 11, hour: 8, minute: 5)
+    /// Свій набір UserDefaults: кнопки сповіщення не пишуть прапорець підказки в налаштування хоста.
+    let storage = TestDefaults()
     let service: ReminderService
 
     init() throws {
@@ -21,7 +23,7 @@ struct SwitchDeletionRemindersTests {
         service = ReminderService(
             container: container, center: center,
             authorization: FakeNotificationAuthorization(status: .allowed), systemEvents: NotificationCenter(),
-            now: { now }, calendar: { TestClock.calendar }
+            now: { now }, calendar: { TestClock.calendar }, hints: NotificationHints(defaults: storage.defaults)
         )
     }
 

@@ -12,6 +12,7 @@ struct ContentView: View {
     @Environment(\.now) private var now
     @Environment(ReminderService.self) private var reminders: ReminderService?
     @Environment(NotificationRouter.self) private var router: NotificationRouter?
+    @Environment(NotificationHints.self) private var hints: NotificationHints?
     @Environment(\.dynamicTypeSize) private var typeSize
 
     private var onCount: Int {
@@ -145,6 +146,16 @@ struct ContentView: View {
 
     private var list: some View {
         List {
+            // Першим рядком, прокручується разом зі списком.
+            if let hints, hints.showsDisabledCardOnMainScreen(permission: reminders?.permission ?? .notDetermined,
+                                                              items: items) {
+                NotificationsDisabledCard {
+                    withAnimation { hints.dismissDisabledCard() }
+                }
+                .listRowInsets(EdgeInsets(top: 5, leading: 16, bottom: 5, trailing: 16))
+                .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
+            }
             ForEach(items) { item in
                 SwitchRow(item: item) {
                     selectedItem = item

@@ -311,34 +311,8 @@ final class ReminderUITests: XCTestCase {
         XCTAssertTrue(waitForEmptyProbe(in: app), "Після видалення перемикача лишилося: «\(probeValue(in: app))»")
     }
 
-    // MARK: - Дозвіл
-
-    /// Дозвіл відмовлено → після збереження правила в розділі «Сповіщення вимкнено» і «Відкрити Параметри».
-    @MainActor
-    func testDeniedPermissionShowsNoticeAndSettingsButton() throws {
-        let app = launchOnSwitchScreen(arguments: [LaunchArgument.notificationsDenied])
-        addDefaultReminder(in: app)
-
-        let notice = element(AccessibilityID.notificationsDisabledNotice, in: app)
-        XCTAssertTrue(notice.waitForExistence(timeout: uiTimeout), "Немає напису про вимкнені сповіщення")
-        XCTAssertEqual(notice.label, "Сповіщення вимкнено")
-        let settings = app.buttons[AccessibilityID.openNotificationSettingsButton]
-        XCTAssertTrue(settings.waitForExistence(timeout: uiTimeout), "Немає кнопки «Відкрити Параметри»")
-        XCTAssertEqual(settings.label, "Відкрити Параметри")
-    }
-
-    /// Дозвіл надано → після збереження правила напису й кнопки немає.
-    @MainActor
-    func testAllowedPermissionShowsNoNotice() throws {
-        let app = launchOnSwitchScreen(arguments: [LaunchArgument.notificationsAllowed])
-        addDefaultReminder(in: app)
-
-        XCTAssertTrue(
-            stays(element(AccessibilityID.notificationsDisabledNotice, in: app), withoutBecoming: "exists == true", for: quietPeriod),
-            "Дозвіл надано, а показано «Сповіщення вимкнено»"
-        )
-        XCTAssertFalse(app.buttons[AccessibilityID.openNotificationSettingsButton].exists, "Дозвіл надано, а є «Відкрити Параметри»")
-    }
+    // Дозвіл на сповіщення («Сповіщення вимкнено», «Не прийде», смужка у вікні правила) —
+    // у `NotificationPermissionUITests`.
 
     // MARK: - Кроки
 

@@ -4,21 +4,31 @@ import SwiftUI
 struct ReminderSection: View {
     let item: SwitchItem
     @Environment(ReminderService.self) private var reminders: ReminderService?
-    @Environment(\.openURL) private var openURL
+    @Environment(NotificationHints.self) private var hints: NotificationHints?
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var editorTarget: ReminderEditorTarget?
+
+    private static let notDelivered = "Не прийде"
 
     /// Видалене, але ще не збережене правило не показується.
     private var rules: [ReminderRule] {
         (item.rules ?? []).filter { !$0.isDeleted }.sorted { $0.createdAt < $1.createdAt }
     }
 
+    private var permission: NotificationPermission {
+        reminders?.permission ?? .notDetermined
+    }
+
     var body: some View {
         let rules = rules
-        VStack(alignment: .leading, spacing: 8) {
+        let isDisabled = permission.showsDisabledNotice
+        VStack(alignment: .leading, spacing: 10) {
+            if hints?.showsDisabledCardOnSwitchScreen(for: item, permission: permission) == true {
+                NotificationsDisabledCard()
+            }
             VStack(spacing: 0) {
                 ForEach(rules) { rule in
-                    ruleRow(rule)
+                    ruleRow(rule, isDisabled: isDisabled)
                     Rectangle()
                         .fill(Theme.line)
                         .frame(height: 1)
@@ -27,8 +37,11 @@ struct ReminderSection: View {
                 addButton
             }
             .background(Theme.surface, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-            if !rules.isEmpty, reminders?.permission.showsDisabledNotice == true {
-                disabledNotice
+            // Назва кнопки «Нагадати через N» — з правила, створеного першим.
+            if let hints, let first = rules.first, hints.showsActionsHint(for: item, permission: permission) {
+                NotificationActionsHintCard(item: item, rule: first) {
+                    withAnimation { hints.dismissActionsHint() }
+                }
             }
         }
         .sheet(item: $editorTarget) { target in
@@ -39,26 +52,36 @@ struct ReminderSection: View {
     }
 
     /// На великих розмірах шрифту — без дзвіночка й шеврона: уся ширина рядка для тексту, а опис повторів
-    /// може почати новий рядок (`ReminderRule.summaryForLargeText`).
-    private func ruleRow(_ rule: ReminderRule) -> some View {
+    /// може почати новий рядок (`ReminderRule.summaryForLargeText`). Без дозволу на сповіщення дзвіночок
+    /// перекреслений, а під текстом правила — «Не прийде» (на великих розмірах дзвіночка немає, тож лише текст).
+    private func ruleRow(_ rule: ReminderRule, isDisabled: Bool) -> some View {
         let summary = rule.summary
         let isLarge = typeSize.isAccessibilitySize
         let visibleSummary = isLarge ? rule.summaryForLargeText : rule.summaryForDisplay
+        let disabledColor = SwitchTone.amber.iconColors(isOn: false).symbol
         return Button {
             editorTarget = .existing(rule)
         } label: {
             HStack(spacing: 12) {
                 if !isLarge {
-                    Image(systemName: "bell")
+                    Image(systemName: isDisabled ? "bell.slash" : "bell")
                         .font(.body.weight(.medium))
-                        .foregroundStyle(Theme.muted)
+                        .foregroundStyle(isDisabled ? disabledColor : Theme.muted)
                         .frame(width: 24)
                 }
-                Text(visibleSummary)
-                    .font(.body.weight(.medium))
-                    .wrapsWholeWords()
-                    .foregroundStyle(Theme.ink)
-                    .multilineTextAlignment(.leading)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(visibleSummary)
+                        .font(.body.weight(.medium))
+                        .wrapsWholeWords()
+                        .foregroundStyle(Theme.ink)
+                        .multilineTextAlignment(.leading)
+                    if isDisabled {
+                        Text(Self.notDelivered)
+                            .font(.footnote.weight(.medium))
+                            .wrapsWholeWords()
+                            .foregroundStyle(disabledColor)
+                    }
+                }
                 Spacer(minLength: isLarge ? 0 : 8)
                 if !isLarge {
                     Image(systemName: "chevron.right")
@@ -72,7 +95,7 @@ struct ReminderSection: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(summary)
+        .accessibilityLabel(isDisabled ? summary + ", " + Self.notDelivered : summary)
         .accessibilityHint("Змінити нагадування")
         .accessibilityIdentifier("reminderRow")
     }
@@ -104,34 +127,5 @@ struct ReminderSection: View {
         .buttonStyle(.plain)
         .accessibilityLabel("Додати нагадування")
         .accessibilityIdentifier("addReminderButton")
-    }
-
-    private var disabledNotice: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("Сповіщення вимкнено")
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(Theme.warning)
-                .accessibilityIdentifier("notificationsDisabledNotice")
-            Text("Нагадування не прийдуть, доки сповіщення для Switcher вимкнено в Параметрах.")
-                .font(.footnote)
-                .foregroundStyle(Theme.muted)
-            Button {
-                if let url = URL(string: UIApplication.openNotificationSettingsURLString) {
-                    openURL(url)
-                }
-            } label: {
-                Text("Відкрити Параметри")
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(Theme.background)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 8)
-                    .frame(minHeight: 40)
-                    .background(Theme.ink, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-            }
-            .buttonStyle(.plain)
-            .accessibilityIdentifier("openNotificationSettingsButton")
-        }
-        .padding(.horizontal, 4)
     }
 }

@@ -10,7 +10,7 @@ final class ReminderRepeatUITests: XCTestCase {
     /// Скільки чекати, щоб переконатися, що чогось НЕ сталося.
     private let quietPeriod: TimeInterval = 3
     private let switchName = "Газ горить"
-    private let untilToggledNoteText = "iPhone тримає до 64 сповіщень наперед, тож повтори поповнюються, коли відкриваєш застосунок."
+    private let untilToggledNoteText = "iPhone тримає до 64 сповіщень наперед, тож повтори поповнюються, коли ви відкриваєте застосунок."
     private let intervalLimitNoteText = "Вкажіть число від 1 до 120"
     private let weekNoteText = "Повтори плануються на тиждень наперед. Якщо тиждень не відкривати застосунок, приходитиме лише перше нагадування."
 

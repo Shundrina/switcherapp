@@ -8,6 +8,8 @@ import UserNotifications
 @Observable
 final class ReminderService {
     private(set) var permission = NotificationPermission.notDetermined
+    /// Кнопка в сповіщенні ховає підказку про кнопки.
+    @ObservationIgnored let hints: NotificationHints
 
     @ObservationIgnored private let context: ModelContext
     @ObservationIgnored private let authorization: any NotificationAuthorizing
@@ -23,9 +25,11 @@ final class ReminderService {
         authorization: any NotificationAuthorizing,
         systemEvents: NotificationCenter = .default,
         now: @escaping () -> Date = { .now },
-        calendar: @escaping () -> Calendar = { .current }
+        calendar: @escaping () -> Calendar = { .current },
+        hints: NotificationHints
     ) {
         context = container.mainContext
+        self.hints = hints
         self.authorization = authorization
         scheduler = ReminderScheduler(center: center)
         self.now = now
@@ -56,16 +60,19 @@ final class ReminderService {
     }
 
     /// Кнопки «Перемкнути» й «Нагадати через N»; решту відповідей (натискання на сповіщення, закриття)
-    /// тут не обробляють.
+    /// тут не обробляють. Натиснута кнопка ховає підказку про кнопки, навіть якщо сповіщення застаріле
+    /// й саму дію проігноровано: людина вже знає, де кнопки.
     func handleNotificationResponse(actionIdentifier: String, userInfo: [AnyHashable: Any]) async {
         guard let payload = ReminderPayload(userInfo: userInfo) else { return }
         if actionIdentifier == ReminderNotifications.toggleActionID {
+            hints.dismissActionsHint()
             repairIdentitiesIfNeeded()
             // Не вдалося зберегти — перемикання лишається в контексті й збережеться автозбереженням.
             try? ReminderToggle.perform(userInfo: userInfo, in: context, at: now())
             await scheduler.removeDelivered(forSwitch: payload.switchID)
             await reschedule()
         } else if let snooze = ReminderSnooze(actionID: actionIdentifier) {
+            hints.dismissActionsHint()
             repairIdentitiesIfNeeded()
             do {
                 guard try ReminderSnoozeAction.perform(snooze, userInfo: userInfo, in: context, at: now())

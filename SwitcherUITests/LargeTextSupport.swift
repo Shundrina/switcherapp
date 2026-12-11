@@ -343,10 +343,22 @@ extension XCTestCase {
                                       startsAtTop: Bool = true, endsAtBottom: Bool = true,
                                       isText: (ScreenshotBitmap.RGB) -> Bool = WholeWords.isTextPixel,
                                       file: StaticString = #filePath, line: UInt = #line) {
-        let em = WholeWords.em(of: words)
+        let result = WholeWords.match(bitmap, words: words, startsAtTop: startsAtTop, endsAtBottom: endsAtBottom, isText: isText)
+        XCTAssertTrue(result.matched,
+                      "\(what): текст не цілими словами — порване слово, перенос з дефісом чи трикрапка. \(result.details)",
+                      file: file, line: line)
+    }
+}
+
+extension WholeWords {
+    /// Перевірка `expectWholeWordsOnScreenshot` без твердження: чи текст `words` на знімку `bitmap` цілими словами,
+    /// і що саме знайдено (для повідомлення про помилку).
+    static func match(_ bitmap: ScreenshotBitmap, words: [Word], startsAtTop: Bool = true, endsAtBottom: Bool = true,
+                      isText: (ScreenshotBitmap.RGB) -> Bool = isTextPixel) -> (matched: Bool, details: String) {
+        let em = Self.em(of: words)
         let lines = bitmap.wordPieces(em: em, dropEdgeLines: !(startsAtTop && endsAtBottom), isText: isText)
         let found = lines.flatMap { $0 }
-        let expected = WholeWords.expected(words, scale: bitmap.scale)
+        let expected = Self.expected(words, scale: bitmap.scale)
         let offsets: [Int]
         switch (startsAtTop, endsAtBottom) {
         case (true, _): offsets = [0]
@@ -354,10 +366,8 @@ extension XCTestCase {
         case (false, false): offsets = Array(0...max(0, expected.count - found.count))
         }
         let fullCount = !(startsAtTop && endsAtBottom) || found.count == expected.count
-        let matched = fullCount && !found.isEmpty && offsets.contains { WholeWords.matches(found, expected, at: $0) }
-        XCTAssertTrue(matched,
-                      "\(what): текст не цілими словами — порване слово, перенос з дефісом чи трикрапка. На екрані (ширини шматків по рядках, pt): \(WholeWords.describe(lines)); очікувані слова: \(WholeWords.describe(expected))",
-                      file: file, line: line)
+        let matched = fullCount && !found.isEmpty && offsets.contains { Self.matches(found, expected, at: $0) }
+        return (matched, "На екрані (ширини шматків по рядках, pt): \(Self.describe(lines)); очікувані слова: \(Self.describe(expected))")
     }
 }
 
@@ -418,6 +428,41 @@ extension XCTestCase {
         reveal(option, below: switchScreenTop(in: app), in: app, file: file, line: line)
         option.tap()
         XCTAssertTrue(waitForSelected(option), "Натискання не обрало значок \(symbol)", file: file, line: line)
+    }
+
+    /// Як спільна `reveal`, але без інерції: на iPhone SE з найбільшим шрифтом видима частина списку під нерухомою
+    /// шапкою — лише ~290 pt, і звичайний жест після відпускання докручує список ще на 270–380 pt, перескакуючи
+    /// смугу, де кнопку видно повністю. Тут кожен жест тягне рівно на відстань від середини кнопки до середини
+    /// видимої частини, повільно й з утриманням пальця в кінці (список зупиняється разом з пальцем), і після
+    /// кожного жесту знову перевіряє, де кнопка. Межі видимості ті самі, що в `reveal`: від `top` до низу вікна без
+    /// 40 pt смужки «додому»; жест — по правому полю екрана (8 pt від краю), поза картками й кнопками.
+    @MainActor
+    func revealWithoutMomentum(_ element: XCUIElement, below top: CGFloat, in app: XCUIApplication,
+                               file: StaticString = #filePath, line: UInt = #line) {
+        let window = app.windows.element(boundBy: 0)
+        let screen = window.frame
+        let origin = window.coordinate(withNormalizedOffset: .zero)
+        let x = screen.maxX - 8
+        let bottom = screen.maxY - 40
+        let edgeInset: CGFloat = 12
+        let maxStep = max(bottom - top - 2 * edgeInset, 20)
+        settle(element, file: file, line: line)
+        for _ in 0..<16 {
+            let frame = element.frame
+            if frame.minY >= top, frame.maxY <= bottom { break }
+            // > 0 — вміст треба підняти (палець веде вгору), < 0 — опустити.
+            let delta = frame.midY - (top + bottom) / 2
+            let step = min(abs(delta), maxStep)
+            let startY = delta > 0 ? bottom - edgeInset : top + edgeInset
+            let endY = delta > 0 ? startY - step : startY + step
+            let start = origin.withOffset(CGVector(dx: x, dy: startY))
+            let end = origin.withOffset(CGVector(dx: x, dy: endY))
+            start.press(forDuration: 0.1, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.5)
+            settle(element, file: file, line: line)
+        }
+        XCTAssertTrue(element.frame.minY >= top && element.frame.maxY <= bottom,
+                      "Не вдалося показати повністю «\(element.label)»: \(element.frame), видно від \(top) до \(bottom)",
+                      file: file, line: line)
     }
 }
 
