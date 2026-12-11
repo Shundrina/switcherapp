@@ -1,6 +1,7 @@
 import Foundation
 
-/// Тестовий режим вмикається лише явно аргументом `-UITesting` (його передають екранні тести).
+/// Тестовий режим вмикається лише явно аргументом `-UITesting` (його передають екранні тести). Хост модульних
+/// тестів (`XCTestConfigurationFilePath` у середовищі) теж не чіпає справжнього сховища й центру сповіщень.
 nonisolated struct LaunchOptions: Equatable {
     /// `skipped` і `shown` прапорця `hasSeenOnboarding` не враховують і не записують.
     enum Onboarding: Equatable {
@@ -34,6 +35,8 @@ nonisolated struct LaunchOptions: Equatable {
     static let notificationTapOnActivateArgument = "-UITestingNotificationTapOnActivate"
     /// Окремий набір UserDefaults тестового режиму: на iPhone користувачки екранні тести не чіпають її налаштувань.
     static let uiTestingDefaultsSuiteName = "UITesting"
+    /// xcodebuild задає цю змінну середовища, коли запускає застосунок як хост модульних тестів (`TEST_HOST`).
+    static let unitTestHostEnvironmentKey = "XCTestConfigurationFilePath"
 
     /// Тестовий режим — лише в пам'яті: файл сховища не відкривається, тож тести на iPhone користувачки не чіпають її перемикачів.
     let isStoredInMemoryOnly: Bool
@@ -46,13 +49,17 @@ nonisolated struct LaunchOptions: Equatable {
 
     /// `arguments` — як у `ProcessInfo.processInfo.arguments`: перший елемент — шлях до програми.
     /// Аргументи порівнюються повністю, тож схожі рядки тестовий режим не вмикають.
-    init(arguments: [String]) {
+    /// `environment` — як у `ProcessInfo.processInfo.environment`.
+    init(arguments: [String], environment: [String: String] = [:]) {
         let flags = Set(arguments.dropFirst())
         guard flags.contains(Self.uiTestingArgument) else {
-            isStoredInMemoryOnly = false
+            // Хост модульних тестів: на старті `AppDelegate` кличе `reminders.start()`, і зі справжнім центром
+            // це переписувало б категорії й заплановані запити симулятора. Решта — як у звичайному запуску.
+            let isUnitTestHost = environment[Self.unitTestHostEnvironmentKey] != nil
+            isStoredInMemoryOnly = isUnitTestHost
             onboarding = .stored
             addPreview = .autoToggling
-            notifications = .system
+            notifications = isUnitTestHost ? .inMemory(permission: .allowed) : .system
             resetsEmptyStateToggle = false
             defaultsSuiteName = nil
             notificationTapSwitchName = nil
@@ -77,7 +84,8 @@ nonisolated struct LaunchOptions: Equatable {
         return defaults
     }
 
-    static let current = LaunchOptions(arguments: ProcessInfo.processInfo.arguments)
+    static let current = LaunchOptions(arguments: ProcessInfo.processInfo.arguments,
+                                       environment: ProcessInfo.processInfo.environment)
 }
 
 nonisolated extension LaunchOptions.Onboarding {

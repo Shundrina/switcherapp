@@ -420,3 +420,58 @@ struct LaunchOptionsDefaultsTests {
         #expect(testing.object(forKey: key) == nil)
     }
 }
+
+/// Застосунок як хост модульних тестів (`TEST_HOST`): xcodebuild запускає його з `XCTestConfigurationFilePath`
+/// у середовищі. Тоді він не чіпає ні справжнього сховища, ні справжнього центру сповіщень: на старті тестів
+/// `AppDelegate` кличе `reminders.start()`, і зі справжнім центром це переписувало б категорії й заплановані
+/// запити симулятора (і заважало б `NotificationCenterContractTests`). Тобто сховище в пам'яті й
+/// `InMemoryNotificationCenter`. Звичайний запуск (без цієї змінної) — як раніше.
+@MainActor
+struct LaunchOptionsUnitTestHostTests {
+    private let executable = "/private/var/containers/Bundle/Application/X/Switcher.app/Switcher"
+    private let unitTestEnvironment = [
+        "XCTestConfigurationFilePath": "/Users/x/Library/Developer/XCTestDevices/Y/data/Z.xctestconfiguration"
+    ]
+
+    // Сам процес цих тестів — хост модульних тестів.
+    @Test func currentProcessIsDetectedAsUnitTestHost() throws {
+        try #require(ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil,
+                     "Ознаки хоста модульних тестів у середовищі процесу немає")
+
+        let options = LaunchOptions.current
+
+        #expect(options.isStoredInMemoryOnly == true)
+        guard case .inMemory = options.notifications else {
+            Issue.record("Хост модульних тестів працює зі справжнім центром сповіщень: \(options.notifications)")
+            return
+        }
+    }
+
+    @Test func unitTestEnvironmentUsesMemoryStoreAndInMemoryNotifications() {
+        let options = LaunchOptions(arguments: [executable], environment: unitTestEnvironment)
+
+        #expect(options.isStoredInMemoryOnly == true)
+        guard case .inMemory = options.notifications else {
+            Issue.record("Під модульними тестами — справжній центр сповіщень: \(options.notifications)")
+            return
+        }
+    }
+
+    @Test func normalEnvironmentKeepsDiskStoreAndSystemNotifications() {
+        let options = LaunchOptions(arguments: [executable], environment: ["HOME": "/var/mobile", "PATH": "/usr/bin"])
+
+        #expect(options.isStoredInMemoryOnly == false)
+        #expect(options.notifications == .system)
+        #expect(options.onboarding == .stored)
+    }
+
+    // Екранні тести (`-UITesting`) поводяться як і раніше, навіть якщо змінна є.
+    @Test func uiTestingArgumentsStillWorkUnderUnitTestEnvironment() {
+        let options = LaunchOptions(arguments: [executable, "-UITesting", "-UITestingNotificationsDenied"],
+                                    environment: unitTestEnvironment)
+
+        #expect(options.isStoredInMemoryOnly == true)
+        #expect(options.notifications == .inMemory(permission: .denied))
+        #expect(options.onboarding == .skipped)
+    }
+}

@@ -3,7 +3,9 @@ import Observation
 import UserNotifications
 
 /// Центр сповіщень у пам'яті для тестового режиму (`-UITesting`): нічого не показує й не питає дозволу.
-/// Заплановане видно екранним тестам через `PendingRemindersProbe`.
+/// Заплановане видно екранним тестам через `PendingRemindersProbe`. Межі — як в iOS: запитів не більше
+/// `ReminderPlanner.limit` (понад це витісняються найраніше додані), категорій не більше
+/// `ReminderNotifications.categoryLimit` (iOS лишає довільні, тут — детерміновано перші за відсортованим id).
 @Observable
 final class InMemoryNotificationCenter: ReminderNotificationCenter {
     private struct Entry {
@@ -12,6 +14,8 @@ final class InMemoryNotificationCenter: ReminderNotificationCenter {
     }
 
     private var entries: [Entry] = []
+    /// Передані останнім викликом `setNotificationCategories` (кожен виклик замінює весь набір).
+    private(set) var categories: Set<UNNotificationCategory> = []
 
     var pendingBodies: String {
         entries.sorted { $0.fireDate < $1.fireDate }.map(\.request.content.body).joined(separator: "\n")
@@ -22,6 +26,9 @@ final class InMemoryNotificationCenter: ReminderNotificationCenter {
         let fireDate = Self.nextTriggerDate(of: request.trigger) ?? .now
         entries.removeAll { $0.request.identifier == request.identifier }
         entries.append(Entry(request: request, fireDate: fireDate))
+        if entries.count > ReminderPlanner.limit {
+            entries.removeFirst(entries.count - ReminderPlanner.limit)
+        }
     }
 
     /// `nextTriggerDate()` є лише в підкласів `UNNotificationTrigger`, яких план використовує.
@@ -41,7 +48,10 @@ final class InMemoryNotificationCenter: ReminderNotificationCenter {
         entries.removeAll { identifiers.contains($0.request.identifier) }
     }
 
-    func setNotificationCategories(_ categories: Set<UNNotificationCategory>) {}
+    func setNotificationCategories(_ categories: Set<UNNotificationCategory>) {
+        let kept = categories.sorted { $0.identifier < $1.identifier }.prefix(ReminderNotifications.categoryLimit)
+        self.categories = Set(kept)
+    }
 
     func deliveredNotificationRequests() -> [UNNotificationRequest] {
         []

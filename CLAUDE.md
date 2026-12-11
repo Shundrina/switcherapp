@@ -31,10 +31,17 @@ iOS-застосунок для перемикачів-нагадувань: к�
 xcodebuild build -project Switcher.xcodeproj -scheme Switcher \
   -destination 'platform=iOS Simulator,name=iPhone 17' CODE_SIGNING_ALLOWED=NO
 
-# Модульні тести (швидкі — після кожної зміни)
+# Модульні тести (швидкі — після кожної зміни; без контрактних тестів сповіщень)
 xcodebuild test -project Switcher.xcodeproj -scheme Switcher \
   -destination 'platform=iOS Simulator,name=iPhone 17' CODE_SIGNING_ALLOWED=NO \
-  -collect-test-diagnostics never -only-testing:SwitcherTests
+  -collect-test-diagnostics never -only-testing:SwitcherTests \
+  -skip-testing:SwitcherTests/NotificationCenterContractTests
+
+# Контрактні тести сповіщень — на справжньому центрі сповіщень симулятора (після змін у сповіщеннях
+# і перед злиттям гілки, разом з екранними). Перше звернення до центру після встановлення чекає 0,5–2 хв.
+xcodebuild test -project Switcher.xcodeproj -scheme Switcher \
+  -destination 'platform=iOS Simulator,name=iPhone 17' CODE_SIGNING_ALLOWED=NO \
+  -collect-test-diagnostics never -only-testing:SwitcherTests/NotificationCenterContractTests
 
 # Один модульний тест (Swift Testing: Таргет/Структура/функція() — з дужками)
 xcodebuild test -project Switcher.xcodeproj -scheme Switcher \
@@ -91,6 +98,8 @@ bash scripts/sandbox-leak.test.sh
 Знахідки `reviewer` виправляє `implementer`. `reviewer` можна запускати й окремо — для додаткової перевірки гілки.
 
 Для задач з інтерфейсом `test-author` пише ще й екранні тести в `SwitcherUITests/` на сценарії з натисканнями, а `implementer` проганяє їх разом із модульними.
+
+Для задач зі сповіщеннями (UserNotifications) `implementer` проганяє ще й контрактні тести сповіщень (команда вище), а перед злиттям будь-якої гілки їх проганяє той, хто проганяє повний екранний набір. Тести на справжньому `UNUserNotificationCenter` — лише в `NotificationCenterContractTests` і лише в симуляторі (на iPhone вони зачепили б справжні нагадування). Після них у симуляторного застосунку лишається тимчасовий («provisional») дозвіл — сповіщення приходять тихо, без банера; перед ручною перевіркою сповіщень у тому ж симуляторі застосунок перевстановити. Навіщо: фейки центру сповіщень не ловлять обмежень iOS — так 2026-12-10 зі 241 категорією на iPhone зникли всі кнопки, а тести пройшли. Нове припущення про поведінку iOS — у таблицю «Припущення про iOS» у `BACKLOG.md` і, де можливо, контрактним тестом.
 
 `tester` — перед злиттям гілки або після змін в інтерфейсі: проганяє екранні тести, запускає застосунок у симуляторі, робить знімки екрана й дивиться на те, що тести не ловлять (вигляд, тексти, темна тема).
 

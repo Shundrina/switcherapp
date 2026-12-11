@@ -10,10 +10,15 @@ import UserNotifications
 // категорію з кнопкою «Перемкнути». `removeDelivered(forSwitch:)` після перемикання прибирає вже
 // показані сповіщення цього перемикача.
 
-/// Центр сповіщень у пам'яті. Як і справжній, `add` із тим самим id замінює запит.
+/// Центр сповіщень у пам'яті. Як і справжній, `add` із тим самим id замінює запит. Межі — як в iOS
+/// (`NotificationCenterContractTests`): запитів щонайбільше 64 — понад це витісняються найраніше додані;
+/// категорій щонайбільше 100 — iOS лишає довільні, фейк детерміновано «на зло» лишає перші 100 за id.
 @MainActor
 final class FakeNotificationCenter: ReminderNotificationCenter {
     struct AddFailure: Error {}
+
+    static let pendingLimit = IOSNotificationLimits.pending
+    static let categoryLimit = IOSNotificationLimits.categories
 
     private(set) var pending: [UNNotificationRequest] = []
     var delivered: [UNNotificationRequest] = []
@@ -42,14 +47,21 @@ final class FakeNotificationCenter: ReminderNotificationCenter {
         if !categories.contains(where: { $0.identifier == request.content.categoryIdentifier }) {
             addedWithoutRegisteredCategory.append(request.identifier)
         }
-        pending.removeAll { $0.identifier == request.identifier }
-        pending.append(request)
+        append(request)
         addedIdentifiers.append(request.identifier)
     }
 
     /// Запит не від планувальника — наприклад, від майбутньої функції застосунку.
     func addForeign(_ request: UNNotificationRequest) {
+        append(request)
+    }
+
+    private func append(_ request: UNNotificationRequest) {
+        pending.removeAll { $0.identifier == request.identifier }
         pending.append(request)
+        if pending.count > Self.pendingLimit {
+            pending.removeFirst(pending.count - Self.pendingLimit)
+        }
     }
 
     func pendingNotificationRequests() async -> [UNNotificationRequest] {
@@ -76,11 +88,11 @@ final class FakeNotificationCenter: ReminderNotificationCenter {
     }
 
     /// Зареєстровані категорії — передані останнім викликом `setNotificationCategories` (як і в iOS, кожен
-    /// виклик замінює весь набір).
+    /// виклик замінює весь набір), не більше `categoryLimit`.
     private(set) var categories: Set<UNNotificationCategory> = []
 
     func setNotificationCategories(_ categories: Set<UNNotificationCategory>) {
-        self.categories = categories
+        self.categories = Set(categories.sorted { $0.identifier < $1.identifier }.prefix(Self.categoryLimit))
     }
 
     func deliveredNotificationRequests() -> [UNNotificationRequest] {
