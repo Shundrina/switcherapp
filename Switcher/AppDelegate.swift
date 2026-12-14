@@ -46,6 +46,13 @@ final class AppServices {
                 container: container, center: center, authorization: FixedNotificationAuthorization(permission),
                 hints: hints
             )
+        case .inMemoryAsking(let answer):
+            let center = InMemoryNotificationCenter()
+            inMemoryCenter = center
+            reminders = ReminderService(
+                container: container, center: center, authorization: AskingNotificationAuthorization(answer: answer),
+                hints: hints
+            )
         }
     }
 

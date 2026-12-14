@@ -21,6 +21,8 @@ nonisolated struct LaunchOptions: Equatable {
     enum Notifications: Equatable {
         case system
         case inMemory(permission: NotificationPermission)
+        /// Дозволу ще не питали; перший запит «відповідає» `answer` без системного вікна.
+        case inMemoryAsking(answer: NotificationPermission)
     }
 
     static let uiTestingArgument = "-UITesting"
@@ -29,6 +31,10 @@ nonisolated struct LaunchOptions: Equatable {
     static let notificationsDeniedArgument = "-UITestingNotificationsDenied"
     /// Так і за замовчуванням у тестовому режимі.
     static let notificationsAllowedArgument = "-UITestingNotificationsAllowed"
+    /// Дозволу ще не питали, перший запит «відповідає» «Дозволити» / «Не дозволяти»: екранні тести бачать,
+    /// у який момент застосунок питає. Важливіші за `-UITestingNotificationsDenied`.
+    static let notificationsAskAllowsArgument = "-UITestingNotificationsAskAllows"
+    static let notificationsAskDeniesArgument = "-UITestingNotificationsAskDenies"
     static let resetEmptyStateToggleArgument = "-UITestingResetEmptyStateToggle"
     /// Наступним аргументом — назва перемикача: кожне повернення з фону — як натискання сповіщення
     /// нагадування цього перемикача (справжнього сповіщення екранний тест не натисне).
@@ -71,7 +77,13 @@ nonisolated struct LaunchOptions: Equatable {
         isStoredInMemoryOnly = true
         addPreview = .alwaysOn
         onboarding = flags.contains(Self.showOnboardingArgument) ? .shown : .skipped
-        notifications = .inMemory(permission: flags.contains(Self.notificationsDeniedArgument) ? .denied : .allowed)
+        notifications = if flags.contains(Self.notificationsAskAllowsArgument) {
+            .inMemoryAsking(answer: .allowed)
+        } else if flags.contains(Self.notificationsAskDeniesArgument) {
+            .inMemoryAsking(answer: .denied)
+        } else {
+            .inMemory(permission: flags.contains(Self.notificationsDeniedArgument) ? .denied : .allowed)
+        }
         resetsEmptyStateToggle = flags.contains(Self.resetEmptyStateToggleArgument)
         resetsNotificationHints = true
         defaultsSuiteName = Self.uiTestingDefaultsSuiteName

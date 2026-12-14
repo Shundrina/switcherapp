@@ -54,3 +54,22 @@ final class FixedNotificationAuthorization: NotificationAuthorizing {
         status
     }
 }
+
+/// Тестовий режим: дозволу ще не питали; запит «відповідає» `answer` без системного вікна, далі дозвіл — `answer`.
+final class AskingNotificationAuthorization: NotificationAuthorizing {
+    private let answer: NotificationPermission
+    private var status = NotificationPermission.notDetermined
+
+    init(answer: NotificationPermission) {
+        self.answer = answer
+    }
+
+    func permission() -> NotificationPermission {
+        status
+    }
+
+    func requestPermission() -> NotificationPermission {
+        status = answer
+        return status
+    }
+}

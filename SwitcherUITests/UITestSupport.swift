@@ -19,6 +19,11 @@ enum LaunchArgument {
     /// перемикача (той самий шлях, що натискання в делегаті сповіщень). Немає перемикача з такою назвою —
     /// як натискання сповіщення вже видаленого перемикача.
     static let notificationTapOnActivate = "-UITestingNotificationTapOnActivate"
+    /// Разом з `uiTesting`: дозволу на сповіщення ще не питали (`notDetermined`); перший запит дозволу «відповідає»
+    /// «Дозволити» — без системного вікна, далі дозвіл є. Так тести бачать, у який момент застосунок питає.
+    static let notificationsAskAllows = "-UITestingNotificationsAskAllows"
+    /// Разом з `uiTesting`: дозволу ще не питали; перший запит «відповідає» «Не дозволяти», далі дозвіл відмовлено.
+    static let notificationsAskDenies = "-UITestingNotificationsAskDenies"
 }
 
 /// Ідентифікатори доступності, на які спираються екранні тести.
@@ -50,6 +55,26 @@ enum AccessibilityID {
     static let addSwitchNoteCounter = "addSwitchNoteCounter"
     /// Видима рамка поля «Примітка» (заокруглений прямокутник навколо поля) — один елемент на всю рамку.
     static let addSwitchNoteFrame = "addSwitchNoteFrame"
+    // Розділ «Нагадування» у вікні «Новий перемикач» (після «Значок», перед «Вигляд у списку»): кнопка
+    // «Додати нагадування» — `addReminderButton`, рядки чернеток — `reminderRow` (ті самі, що на екрані перемикача).
+    /// Речення під кнопкою, поки чернеток немає: «Необов'язково. Нагадаю, якщо забудете перемкнути.» (напис).
+    static let addSwitchRemindersNote = "addSwitchRemindersNote"
+    /// Рядок під чернетками (лише коли дозвіл є і разову картку-підказку не закрили): «Затисніть сповіщення, щоб
+    /// побачити кнопки «Перемкнути» і «Нагадати через N».» (напис; N — з першої чернетки).
+    static let addSwitchActionsHint = "addSwitchActionsHint"
+    /// Розділ «Вигляд у списку» — заголовок і картка-зразок разом (контейнер, `.accessibilityElement(children: .contain)`;
+    /// сама картка для VoiceOver схована). На розмірах доступності розділу немає.
+    static let addSwitchPreview = "addSwitchPreview"
+    /// Своя панель «Скасувати» з чернетками — невеликий аркуш знизу поверх вікна «Новий перемикач» (контейнер,
+    /// `.accessibilityElement(children: .contain)`), замість системного `confirmationDialog`. Свайп униз по ній —
+    /// як «Продовжити редагування». Без чернеток панелі немає: «Скасувати» закриває вікно одразу.
+    static let addSwitchDiscardPanel = "addSwitchDiscardPanel"
+    /// Текст панелі «Перемикач і N нагадування/нагадувань не збережуться.» (напис усередині панелі).
+    static let addSwitchDiscardMessage = "addSwitchDiscardMessage"
+    /// Червона кнопка панелі «Не зберігати»: закриває все без збереження.
+    static let addSwitchDiscardButton = "addSwitchDiscardButton"
+    /// Кнопка панелі «Продовжити редагування»: закриває лише панель.
+    static let addSwitchKeepEditingButton = "addSwitchKeepEditingButton"
     // Екран перемикача (SwitchHistoryView)
     static let switchNameButton = "switchNameButton"
     static let switchNameEditField = "switchNameEditField"

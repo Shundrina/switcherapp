@@ -82,6 +82,33 @@ nonisolated struct ReminderRuleDraft: Equatable {
         kind == .atTime ? "Виберіть хоча б один день" : "Вкажіть число від \(Self.amountRange.lowerBound) до \(Self.amountRange.upperBound)"
     }
 
+    /// Рядок правила в розділі «Нагадування» (і мітка для VoiceOver).
+    var summary: String {
+        switch kind {
+        case .afterDuration:
+            ReminderFormatting.ruleSummary(condition: condition, amount: amount, unit: unit, repeats: repeats,
+                                           settings: repeatSettings)
+        case .atTime:
+            ReminderFormatting.ruleSummary(condition: condition, hour: hour, minute: minute, weekdays: weekdays,
+                                           repeats: repeats, settings: repeatSettings)
+        }
+    }
+
+    var summaryForDisplay: String {
+        switch kind {
+        case .afterDuration:
+            ReminderFormatting.ruleSummaryForDisplay(condition: condition, amount: amount, unit: unit,
+                                                     repeats: repeats, settings: repeatSettings)
+        case .atTime:
+            ReminderFormatting.ruleSummaryForDisplay(condition: condition, hour: hour, minute: minute,
+                                                     weekdays: weekdays, repeats: repeats, settings: repeatSettings)
+        }
+    }
+
+    var summaryForLargeText: String {
+        ReminderFormatting.largeTextSummary(summaryForDisplay)
+    }
+
     /// Той самий текст, що згенерує планувальник.
     func previewBody(isOn: Bool) -> String {
         switch kind {
@@ -108,21 +135,22 @@ nonisolated struct ReminderRuleDraft: Equatable {
         let fallback = ReminderRuleDraft()
         let rule = ReminderRule(condition: condition, amount: fallback.amount, unit: fallback.unit, repeats: repeats,
                                 editedAt: date)
-        written(keepingInvalidFrom: rule).write(to: rule)
+        written(keepingInvalidFrom: fallback).write(to: rule)
         return rule
     }
 
     /// `editedAt` оновлюється лише якщо щось змінилося: «Зберегти» без змін не повторює запізнілого нагадування.
     func apply(to rule: ReminderRule, at date: Date) {
-        let written = written(keepingInvalidFrom: rule)
+        let written = written(keepingInvalidFrom: ReminderRuleDraft(rule: rule))
         guard ReminderRuleDraft(rule: rule) != written else { return }
         written.write(to: rule)
         rule.editedAt = date
     }
 
     /// Некоректне число, яке зберегти не заважає (поле приховане чи не діє), не пишеться — лишається
-    /// значення `rule`.
-    private func written(keepingInvalidFrom rule: ReminderRule) -> ReminderRuleDraft {
+    /// значення `rule` (для нового правила — `ReminderRuleDraft()`). Так зберігається й чернетка у вікні
+    /// «Новий перемикач».
+    func written(keepingInvalidFrom rule: ReminderRuleDraft) -> ReminderRuleDraft {
         var written = self
         if kind == .atTime, !Self.amountRange.contains(amount) {
             written.amount = rule.amount

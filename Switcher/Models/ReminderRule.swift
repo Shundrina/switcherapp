@@ -175,25 +175,11 @@ final class ReminderRule {
     }
 
     var summary: String {
-        switch kind {
-        case .afterDuration:
-            ReminderFormatting.ruleSummary(condition: condition, amount: amount, unit: unit, repeats: repeats,
-                                           settings: repeatSettings)
-        case .atTime:
-            ReminderFormatting.ruleSummary(condition: condition, hour: hour, minute: minute, weekdays: weekdays,
-                                           repeats: repeats, settings: repeatSettings)
-        }
+        ReminderRuleDraft(rule: self).summary
     }
 
     var summaryForDisplay: String {
-        switch kind {
-        case .afterDuration:
-            ReminderFormatting.ruleSummaryForDisplay(condition: condition, amount: amount, unit: unit,
-                                                     repeats: repeats, settings: repeatSettings)
-        case .atTime:
-            ReminderFormatting.ruleSummaryForDisplay(condition: condition, hour: hour, minute: minute,
-                                                     weekdays: weekdays, repeats: repeats, settings: repeatSettings)
-        }
+        ReminderRuleDraft(rule: self).summaryForDisplay
     }
 
     var summaryForLargeText: String {

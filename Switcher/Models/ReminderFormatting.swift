@@ -81,6 +81,24 @@ nonisolated enum ReminderFormatting {
         body(condition: condition, elapsed: elapsed(amount: amount, unit: unit))
     }
 
+    /// Заглушка назви, поки її не вказали у вікні «Новий перемикач» (як у картці-зразку «Вигляд у списку»).
+    static let namePlaceholder = "Назва перемикача"
+
+    /// Рядок прикладу сповіщення у вікні правила. Назва — без змін, як у заголовку справжнього сповіщення
+    /// (`ReminderPlanner` бере `item.name` як є; стара назва понад межу — повна); без назви — заглушка. Вікно
+    /// «Новий перемикач» передає назву, як її збережуть (`NewSwitchForm.savedName`).
+    static func previewLine(name: String, body: String) -> String {
+        "Сповіщення: " + title(name: name.isEmpty ? namePlaceholder : name) + " · " + body
+    }
+
+    /// VoiceOver не читає заглушку як справжній заголовок.
+    static func previewAccessibilityLabel(name: String, body: String) -> String {
+        guard name.isEmpty else {
+            return previewLine(name: name, body: body)
+        }
+        return "Приклад сповіщення: назву ще не вказано, " + body
+    }
+
     /// Число — як його ввели, без перерахунку в години.
     static func ruleSummary(condition: ReminderCondition, amount: Int, unit: ReminderUnit, repeats: Bool,
                             repeatCount: Int = ReminderRepeatSettings.standard.count,
@@ -301,7 +319,7 @@ nonisolated enum ReminderFormatting {
         }
     }
 
-    private static func plural(_ number: Int, one: String, few: String, many: String) -> String {
+    static func plural(_ number: Int, one: String, few: String, many: String) -> String {
         let lastTwo = number % 100
         let last = number % 10
         return if last == 1 && lastTwo != 11 {

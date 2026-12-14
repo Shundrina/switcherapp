@@ -248,6 +248,8 @@ final class NameTextField: UITextField {
         applyFocus()
     }
 
+    /// Не скидати прапорець фокуса в тій самій дії, що показує аркуш: `resignFirstResponder()` звідси під час
+    /// `updateUIView` підвішує застосунок. Спершу зняти фокус через UIKit — див. `AddSwitchView.cancel()` і BACKLOG.
     private func applyFocus() {
         guard window != nil else { return }
         if wantsFocus, !isFirstResponder {
@@ -353,6 +355,8 @@ final class PlaceholderTextView: UITextView {
         accessibilityHint = text.isEmpty ? placeholder : nil
     }
 
+    /// Не скидати прапорець фокуса в тій самій дії, що показує аркуш: `resignFirstResponder()` звідси під час
+    /// `updateUIView` підвішує застосунок. Спершу зняти фокус через UIKit — див. `AddSwitchView.cancel()` і BACKLOG.
     private func applyFocus() {
         guard window != nil else { return }
         if wantsFocus, !isFirstResponder {

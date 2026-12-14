@@ -58,6 +58,13 @@ final class NotificationHints {
         permission == .allowed && !isActionsHintDismissed && Self.hasRules(item)
     }
 
+    /// Рядок під нагадуваннями-чернетками у вікні «Новий перемикач» — поки разову картку-підказку не закрили;
+    /// назва другої кнопки — з першої чернетки (з неї ж і картка на екрані перемикача після «Додати»).
+    func newSwitchActionsHintLine(for reminders: [ReminderRuleDraft], permission: NotificationPermission) -> String? {
+        guard permission == .allowed, !isActionsHintDismissed, let first = reminders.first else { return nil }
+        return ReminderFormatting.actionsHintLine(first.snooze)
+    }
+
     /// Видалене, але ще не збережене правило не рахується.
     private static func hasRules(_ item: SwitchItem) -> Bool {
         (item.rules ?? []).contains { !$0.isDeleted }

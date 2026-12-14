@@ -13,9 +13,12 @@ enum ReminderEditorTarget: Identifiable {
     }
 }
 
+/// Вікно правила. Відкрите з екрана перемикача, редагує збережене правило: «Зберегти» й «Видалити нагадування»
+/// одразу пишуть у сховище й переплановують сповіщення. Відкрите з вікна «Новий перемикач», редагує
+/// нагадування-чернетку: назва, значок і колір — з форми, перемикач вимкнений (новий завжди такий), «Зберегти»
+/// й «Видалити нагадування» міняють лише форму, сховища не чіпають.
 struct ReminderEditorView: View {
-    let item: SwitchItem
-    let target: ReminderEditorTarget
+    private let source: Source
     @Environment(\.modelContext) private var modelContext
     @Environment(\.dismiss) private var dismiss
     @Environment(ReminderService.self) private var reminders: ReminderService?
@@ -39,13 +42,32 @@ struct ReminderEditorView: View {
     @ScaledMetric(relativeTo: .title3) private var amountFieldWidth: CGFloat = 76
     @ScaledMetric(relativeTo: .title3) private var amountFieldHeight: CGFloat = 52
 
+    private enum Source {
+        /// Правило збереженого перемикача.
+        case stored(SwitchItem, ReminderEditorTarget)
+        /// Чернетка вікна «Новий перемикач»: `save` додає чи замінює її у формі, `delete` — прибирає.
+        case draft(NewSwitchForm, ReminderDraftTarget, save: (ReminderRuleDraft) -> Void, delete: () -> Void)
+    }
+
     init(item: SwitchItem, target: ReminderEditorTarget) {
-        self.item = item
-        self.target = target
         let draft = switch target {
         case .new: ReminderRuleDraft()
         case .existing(let rule): ReminderRuleDraft(rule: rule)
         }
+        self.init(source: .stored(item, target), draft: draft)
+    }
+
+    init(form: NewSwitchForm, target: ReminderDraftTarget, onSave: @escaping (ReminderRuleDraft) -> Void,
+         onDelete: @escaping () -> Void) {
+        let draft = switch target {
+        case .new: ReminderRuleDraft()
+        case .existing(let index): form.reminders.indices.contains(index) ? form.reminders[index] : ReminderRuleDraft()
+        }
+        self.init(source: .draft(form, target, save: onSave, delete: onDelete), draft: draft)
+    }
+
+    private init(source: Source, draft: ReminderRuleDraft) {
+        self.source = source
         _draft = State(initialValue: draft)
         _initialDraft = State(initialValue: draft)
         _amountText = State(initialValue: String(draft.amount))
@@ -54,7 +76,44 @@ struct ReminderEditorView: View {
     }
 
     private var existingRule: ReminderRule? {
-        if case .existing(let rule) = target { rule } else { nil }
+        if case .stored(_, .existing(let rule)) = source { rule } else { nil }
+    }
+
+    private var isNew: Bool {
+        switch source {
+        case .stored(_, let target): if case .new = target { true } else { false }
+        case .draft(_, let target, _, _): target == .new
+        }
+    }
+
+    private var name: String {
+        switch source {
+        case .stored(let item, _): item.name
+        // Як назву збережуть: без пробілів по краях, з самих пробілів — порожня (у прикладі — заглушка).
+        case .draft(let form, _, _, _): form.savedName
+        }
+    }
+
+    private var icon: SwitchIcon {
+        switch source {
+        case .stored(let item, _): item.icon
+        case .draft(let form, _, _, _): form.icon
+        }
+    }
+
+    private var tone: SwitchTone {
+        switch source {
+        case .stored(let item, _): item.tone
+        case .draft(let form, _, _, _): form.tone
+        }
+    }
+
+    /// Новий перемикач — вимкнений.
+    private var isOn: Bool {
+        switch source {
+        case .stored(let item, _): item.isOn
+        case .draft: false
+        }
     }
 
     var body: some View {
@@ -100,7 +159,7 @@ struct ReminderEditorView: View {
                 )
                 // Жирне «нагадування» на найбільших розмірах шрифту ширше за екран — заголовок
                 // росте лише до розміру, на якому слово ще влазить.
-                Text(existingRule == nil ? "Нове нагадування" : "Нагадування")
+                Text(isNew ? "Нове нагадування" : "Нагадування")
                     .font(.title.bold())
                     .dynamicTypeSize(...DynamicTypeSize.accessibility2)
                     .foregroundStyle(Theme.ink)
@@ -143,11 +202,13 @@ struct ReminderEditorView: View {
                         preview
                         // Лише з дозволом: без нього сповіщень, а отже й кнопок, не буде.
                         if reminders?.permission == .allowed {
-                            actionsHint
+                            // Назва другої кнопки — з чернетки.
+                            ActionsHintLine(text: ReminderFormatting.actionsHintLine(draft.snooze),
+                                            identifier: "reminderActionsHint")
                         }
                     }
                 }
-                if existingRule != nil {
+                if !isNew {
                     Button(role: .destructive, action: deleteRule) {
                         Text("Видалити нагадування")
                             .wrapsWholeWords()
@@ -195,7 +256,7 @@ struct ReminderEditorView: View {
     private func summaryCard(identifier: String) -> some View {
         HStack(alignment: .top, spacing: 12) {
             if !typeSize.isAccessibilitySize {
-                IconBubble(icon: item.icon, tone: item.tone, isOn: true, size: 40)
+                IconBubble(icon: icon, tone: tone, isOn: true, size: 40)
                     .accessibilityHidden(true)
             }
             Text(draft.summarySentence)
@@ -206,7 +267,7 @@ struct ReminderEditorView: View {
                 .frame(maxWidth: .infinity, minHeight: typeSize.isAccessibilitySize ? nil : 40, alignment: .leading)
         }
         .padding(16)
-        .background(item.tone.color, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .background(tone.color, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(draft.summarySentence)
         .accessibilityIdentifier(identifier)
@@ -453,32 +514,15 @@ struct ReminderEditorView: View {
     /// Заголовок і текст — як у справжньому сповіщенні; для «у певний час» текст за поточним станом
     /// перемикача. З некоректним часом рядка немає: підказку показує речення-підсумок.
     private var preview: some View {
-        Text("Сповіщення: " + ReminderFormatting.title(name: item.name) + " · "
-             + draft.previewBody(isOn: item.isOn))
+        let body = draft.previewBody(isOn: isOn)
+        return Text(ReminderFormatting.previewLine(name: name, body: body))
             .wrapsWholeWords()
             .font(.footnote)
             .foregroundStyle(Theme.muted)
             .fixedSize(horizontal: false, vertical: true)
             .padding(.horizontal, 4)
+            .accessibilityLabel(ReminderFormatting.previewAccessibilityLabel(name: name, body: body))
             .accessibilityIdentifier("reminderNotificationPreview")
-    }
-
-    /// Постійна підказка, що сповіщення треба затиснути; назва другої кнопки — з чернетки.
-    private var actionsHint: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
-            // На великих розмірах шрифту — без значка: уся ширина для тексту, щоб ««Перемкнути»» не рвалося.
-            if !typeSize.isAccessibilitySize {
-                Image(systemName: "hand.tap")
-                    .accessibilityHidden(true)
-            }
-            Text(ReminderFormatting.actionsHintLine(draft.snooze))
-                .wrapsWholeWords()
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityIdentifier("reminderActionsHint")
-        }
-        .font(.footnote)
-        .foregroundStyle(Theme.muted)
-        .padding(.horizontal, 4)
     }
 
     /// Без дозволу на сповіщення: правило збережеться, але не прийде.
@@ -533,31 +577,47 @@ struct ReminderEditorView: View {
 
     private func save() {
         guard draft.canSave else { return }
-        if let rule = existingRule {
-            draft.apply(to: rule, at: .now)
-        } else {
-            let rule = draft.makeRule(at: .now)
-            modelContext.insert(rule)
-            rule.item = item
-            // Нове правило повертає на головний картку «Сповіщення вимкнено», відкладену «Не зараз».
-            hints?.didSaveNewRule()
-        }
-        try? modelContext.save()
-        dismiss()
-        Task {
-            // Дозвіл питають при збереженні першого правила; план складається в будь-якому разі.
-            await reminders?.requestPermissionIfNeeded()
-            await reminders?.reschedule()
+        switch source {
+        case .stored(let item, let target):
+            switch target {
+            case .existing(let rule):
+                draft.apply(to: rule, at: .now)
+            case .new:
+                let rule = draft.makeRule(at: .now)
+                modelContext.insert(rule)
+                rule.item = item
+                // Нове правило повертає на головний картку «Сповіщення вимкнено», відкладену «Не зараз».
+                hints?.didSaveNewRule()
+            }
+            try? modelContext.save()
+            dismiss()
+            Task {
+                // Дозвіл питають при збереженні першого правила; план складається в будь-якому разі.
+                await reminders?.requestPermissionIfNeeded()
+                await reminders?.reschedule()
+            }
+        case .draft(_, _, let saveDraft, _):
+            // Приховане некоректне число форма лишає як було (`NewSwitchForm.saveDraft`).
+            saveDraft(draft)
+            dismiss()
+            // Дозвіл питають при збереженні першої чернетки, як і першого правила; планувати ще нічого.
+            Task { await reminders?.requestPermissionIfNeeded() }
         }
     }
 
     /// Без підтвердження: правило легко додати знову.
     private func deleteRule() {
-        guard let rule = existingRule else { return }
-        modelContext.delete(rule)
-        try? modelContext.save()
-        dismiss()
-        Task { await reminders?.reschedule() }
+        switch source {
+        case .stored:
+            guard let rule = existingRule else { return }
+            modelContext.delete(rule)
+            try? modelContext.save()
+            dismiss()
+            Task { await reminders?.reschedule() }
+        case .draft(_, _, _, let deleteDraft):
+            deleteDraft()
+            dismiss()
+        }
     }
 }
 
@@ -626,7 +686,7 @@ private struct WeekdayPicker: View {
     private static let days: [(day: ReminderWeekdays, title: String, name: String, id: String)] = [
         (.monday, "Пн", "понеділок", "mon"), (.tuesday, "Вт", "вівторок", "tue"),
         (.wednesday, "Ср", "середа", "wed"), (.thursday, "Чт", "четвер", "thu"),
-        (.friday, "Пт", "пʼятниця", "fri"), (.saturday, "Сб", "субота", "sat"),
+        (.friday, "Пт", "п'ятниця", "fri"), (.saturday, "Сб", "субота", "sat"),
         (.sunday, "Нд", "неділя", "sun")
     ]
 
