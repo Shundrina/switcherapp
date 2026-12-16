@@ -75,6 +75,16 @@ enum AccessibilityID {
     static let addSwitchDiscardButton = "addSwitchDiscardButton"
     /// Кнопка панелі «Продовжити редагування»: закриває лише панель.
     static let addSwitchKeepEditingButton = "addSwitchKeepEditingButton"
+    /// Та сама панель «Скасувати» у вікні правила, коли в ньому є незбережені зміни (рішення 2026-12-14): аркуш знизу
+    /// поверх вікна правила (контейнер). Без змін панелі немає: «Скасувати» закриває вікно правила одразу.
+    static let reminderDiscardPanel = "reminderDiscardPanel"
+    /// Текст панелі правила (напис усередині панелі): «Нове нагадування не збережеться.» для нового правила, «Зміни в
+    /// нагадуванні не збережуться.» для наявного (зокрема вже доданої чернетки в «Новий перемикач»).
+    static let reminderDiscardMessage = "reminderDiscardMessage"
+    /// Червона «Не зберігати» панелі правила: закриває вікно правила без збереження.
+    static let reminderDiscardButton = "reminderDiscardButton"
+    /// «Продовжити редагування» панелі правила: закриває лише панель.
+    static let reminderKeepEditingButton = "reminderKeepEditingButton"
     // Екран перемикача (SwitchHistoryView)
     static let switchNameButton = "switchNameButton"
     static let switchNameEditField = "switchNameEditField"
@@ -377,18 +387,26 @@ extension XCUIApplication {
     }
 
     /// Прокручує аркуш правила (головне вікно чи екран «Повтори») до елемента — вгору чи вниз. Жест — по
-    /// правому полю аркуша, поза кнопками, полями й коліщатком, щоб нічого не натиснути й не прокрутити барабанів.
+    /// краю аркуша, поза кнопками, полями й коліщатком, щоб нічого не натиснути й не прокрутити барабанів.
+    /// Палець униз (до початку вмісту) — повільно й з паузою в кінці: швидкий жест униз на прокрученому до верху
+    /// аркуші — це змах, що закриває аркуш чи (зі змінами) показує панель «Не зберігати» (`ReminderRepeatSwipeUITests`).
     /// Клавіатуру тести ховають перед прокручуванням.
     @MainActor
     func revealInReminderSheet(_ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
         let window = windows.element(boundBy: 0)
-        for _ in 0..<6 where !element.isHittable {
+        // Повільний жест униз прокручує менше (без інерції), тож спроб більше.
+        for _ in 0..<12 where !element.isHittable {
             let frame = window.frame
             let x = frame.maxX - 6
             let upper = window.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: x, dy: frame.height * 0.35))
             let lower = window.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: x, dy: frame.height * 0.7))
             if element.frame.midY < frame.midY {
-                upper.press(forDuration: 0.05, thenDragTo: lower, withVelocity: .default, thenHoldForDuration: 0.05)
+                // По лівому полю (8 pt, поза полями й кнопками, що починаються з 16 pt): повільний палець з паузою
+                // біля правого краю хапає смугу прокрутки й тягне вміст у протилежний бік (як у
+                // `revealInAddSwitchSheet`).
+                let start = window.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: frame.minX + 8, dy: frame.height * 0.35))
+                let end = window.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: frame.minX + 8, dy: frame.height * 0.7))
+                start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.3)
             } else {
                 lower.press(forDuration: 0.05, thenDragTo: upper, withVelocity: .default, thenHoldForDuration: 0.05)
             }
@@ -733,5 +751,185 @@ extension XCTestCase {
     func notificationPreviewLabel(in app: XCUIApplication) -> String {
         let preview = app.anyElement(AccessibilityID.reminderNotificationPreview)
         return preview.exists ? preview.label : "немає рядка"
+    }
+}
+
+// MARK: - Вікно правила: спільні кроки й перевірки
+
+/// Тексти своєї панелі «Не зберігати» (погоджено 2026-12-14).
+enum DiscardPanelText {
+    /// Вікно правила, нове правило (`.new`): і на екрані перемикача, і нова чернетка поверх «Новий перемикач».
+    static let newRule = "Нове нагадування не збережеться."
+    /// Вікно правила, наявне правило (`.existing`): і збережене, і вже додана чернетка в «Новий перемикач».
+    static let editedRule = "Зміни в нагадуванні не збережуться."
+    /// «Новий перемикач» з назвою чи приміткою, без чернеток нагадувань.
+    static let switchOnly = "Перемикач не збережеться."
+}
+
+extension XCUIApplication {
+    /// Запускає застосунок у тестовому режимі (`arguments` — додаткові аргументи запуску), додає перемикач `name` і
+    /// відкриває його екран.
+    @MainActor
+    static func launchedOnSwitchScreen(named name: String, arguments: [String] = [],
+                                       file: StaticString = #filePath, line: UInt = #line) -> XCUIApplication {
+        let app = XCUIApplication.launchedForTesting(arguments: arguments)
+        app.addSwitch(named: name, file: file, line: line)
+        app.openSwitch(named: name, file: file, line: line)
+        return app
+    }
+
+    /// «Скасувати» вгорі вікна правила (спершу прокручує до неї, якщо вікно гортали).
+    @MainActor
+    func tapReminderEditorCancel(file: StaticString = #filePath, line: UInt = #line) {
+        let cancel = buttons[AccessibilityID.reminderEditorCancelButton]
+        XCTAssertTrue(cancel.waitForExistence(timeout: uiTimeout), "Немає «Скасувати» у вікні правила", file: file, line: line)
+        revealInReminderSheet(cancel, file: file, line: line)
+        cancel.tap()
+    }
+
+    /// Кнопки своєї панелі «Скасувати» (`ids`) не закриті клавіатурою: клавіатури немає або обидві кнопки цілком вище
+    /// за її верх.
+    @MainActor
+    func discardPanelButtonsClearOfKeyboard(_ ids: DiscardPanelIDs) -> Bool {
+        let keyboard = keyboards.firstMatch
+        guard keyboard.exists else { return true }
+        let top = keyboard.frame.minY
+        return keepEditingButton(ids).frame.maxY <= top + layoutTolerance && discardButton(ids).frame.maxY <= top + layoutTolerance
+    }
+}
+
+extension XCTestCase {
+    /// Мітка елемента зі звичайними пробілами (для повідомлень про помилку); «немає елемента», якщо його немає.
+    @MainActor
+    func elementLabel(_ element: XCUIElement) -> String {
+        element.exists ? plainText(element.label) : "немає елемента"
+    }
+
+    /// Вікно правила відкрите й не зсунуте: «Скасувати» і «Зберегти» можна натиснути.
+    @MainActor
+    func expectReminderEditorOpen(in app: XCUIApplication, after action: String,
+                                  file: StaticString = #filePath, line: UInt = #line) {
+        let save = app.buttons[AccessibilityID.reminderEditorSaveButton]
+        XCTAssertTrue(save.exists, "\(action) закрило вікно правила", file: file, line: line)
+        app.revealInReminderSheet(save, file: file, line: line)
+        XCTAssertTrue(waitUntilHittable(save), "Після \(action) «Зберегти» не можна натиснути", file: file, line: line)
+        XCTAssertTrue(waitUntilHittable(app.buttons[AccessibilityID.reminderEditorCancelButton]),
+                      "Після \(action) «Скасувати» не можна натиснути", file: file, line: line)
+    }
+
+    /// Вікно правила закрилося, видно екран перемикача.
+    @MainActor
+    func expectReminderEditorClosedToSwitchScreen(in app: XCUIApplication, after action: String,
+                                                  file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertTrue(app.buttons[AccessibilityID.reminderEditorSaveButton].waitForNonExistence(timeout: uiTimeout),
+                      "\(action) не закрило вікно правила", file: file, line: line)
+        XCTAssertTrue(waitUntilHittable(app.buttons[AccessibilityID.switchNameButton]),
+                      "Після \(action) не видно екрана перемикача", file: file, line: line)
+    }
+
+    /// Чекає, поки екранна клавіатура знову на екрані, а поле `field` — у фокусі клавіатури (атрибут XCUITest
+    /// `hasKeyboardFocus`).
+    @MainActor
+    func waitForKeyboardBack(focusedOn field: XCUIElement, in app: XCUIApplication, timeout: TimeInterval = uiTimeout) -> Bool {
+        waitForCondition(timeout: timeout) {
+            app.keyboards.firstMatch.exists && ((field.value(forKey: "hasKeyboardFocus") as? Bool) ?? false)
+        }
+    }
+
+    /// Чекає, поки екранна клавіатура виїхала на екран і зупинилася, а `element` (кнопка, яку тест натисне далі) перестав
+    /// рухатися: рамки клавіатури й елемента однакові `checks` перевірок поспіль (кожні 0,2 с). Клавіатура буває ще не
+    /// виїхала, коли текст уже набрано (видно лише панель «Готово»); виїжджаючи, вона прокручує вміст аркуша, і
+    /// натискання в цю мить потрапляє на рухомий вміст, а не на кнопку (BACKLOG «Нестабільні екранні тести»,
+    /// `ReminderEditorDiscardPanelUITests.testCancelWithKeyboardOpenShowsPanelButtonsAboveKeyboard`).
+    @MainActor
+    func waitForKeyboardSettled(before element: XCUIElement, in app: XCUIApplication, checks: Int = 3,
+                                timeout: TimeInterval = uiTimeout) -> Bool {
+        let keyboard = app.keyboards.firstMatch
+        let screenBottom = app.windows.element(boundBy: 0).frame.maxY
+        let deadline = Date.now.addingTimeInterval(timeout)
+        var previous: [CGRect] = []
+        var stable = 0
+        while Date.now < deadline {
+            let shown = keyboard.exists && keyboard.frame.minY < screenBottom - 1
+            let frames = [shown ? keyboard.frame : .null, element.exists ? element.frame : .null]
+            if shown, element.exists, frames == previous {
+                stable += 1
+                if stable >= checks { return true }
+            } else {
+                stable = 0
+            }
+            previous = frames
+            _ = XCTWaiter().wait(for: [XCTestExpectation(description: "пауза")], timeout: 0.2)
+        }
+        return false
+    }
+
+    /// «Натискання» сповіщення в тестовому режимі (`LaunchArgument.notificationTapOnActivate`): застосунок іде у фон і
+    /// повертається — так, ніби натиснули сповіщення перемикача з аргументу запуску.
+    @MainActor
+    func simulateNotificationTap(in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        XCUIDevice.shared.press(.home)
+        XCTAssertTrue(waitForCondition { app.state != .runningForeground }, "Застосунок не пішов у фон", file: file, line: line)
+        app.activate()
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: uiTimeout), "Застосунок не повернувся з фону", file: file, line: line)
+    }
+}
+
+// MARK: - Закріплена шапка аркуша
+
+/// Рамки кнопок шапки аркуша («Скасувати» і «Зберегти» / «Додати»).
+struct SheetHeaderFrames {
+    let cancel: CGRect
+    let confirm: CGRect
+}
+
+extension XCUIApplication {
+    /// Низ системного рядка стану (верх безпечної зони) — з рядка стану springboard; застосунок свого рядка стану в
+    /// дереві доступності не має. 0, якщо рядка стану немає.
+    @MainActor
+    var safeAreaTop: CGFloat {
+        let statusBar = XCUIApplication(bundleIdentifier: "com.apple.springboard").statusBars.firstMatch
+        return statusBar.exists ? statusBar.frame.maxY : 0
+    }
+
+    /// Рамки кнопок шапки (ідентифікатори `cancelID` і `confirmID`), коли вони перестали рухатися.
+    @MainActor
+    func sheetHeaderFrames(cancelID: String, confirmID: String) -> SheetHeaderFrames {
+        let cancel = buttons[cancelID]
+        let confirm = buttons[confirmID]
+        var previous: [CGRect] = []
+        _ = waitUntil {
+            let frames = [cancel.frame, confirm.frame]
+            defer { previous = frames }
+            return cancel.exists && confirm.exists && frames == previous
+        }
+        return SheetHeaderFrames(cancel: cancel.frame, confirm: confirm.frame)
+    }
+}
+
+extension XCTestCase {
+    /// Шапка аркуша закріплена (рішення 2026-12-15): «Скасувати» і «Зберегти» / «Додати» стоять там само, де одразу
+    /// після відкриття вікна (`resting`), хоч би що прокручувалося під ними, повністю нижче за рядок стану (верх
+    /// безпечної зони), вище за клавіатуру, якщо вона відкрита, і їх можна натиснути. `what` — що зроблено перед
+    /// перевіркою (для повідомлень).
+    @MainActor
+    func expectSheetHeaderPinned(_ resting: SheetHeaderFrames, cancelID: String, confirmID: String, what: String,
+                                 in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        let now = app.sheetHeaderFrames(cancelID: cancelID, confirmID: confirmID)
+        let top = app.safeAreaTop
+        let keyboard = app.keyboards.firstMatch
+        let bottom = keyboard.exists ? keyboard.frame.minY : app.windows.element(boundBy: 0).frame.maxY
+        for (name, frame, rest, id) in [("«Скасувати»", now.cancel, resting.cancel, cancelID),
+                                        ("кнопку підтвердження", now.confirm, resting.confirm, confirmID)] {
+            XCTAssertEqual(frame.minY, rest.minY, accuracy: 1,
+                           "\(what): шапка поїхала — \(name) на y \(frame.minY), а одразу після відкриття була на \(rest.minY)",
+                           file: file, line: line)
+            XCTAssertGreaterThanOrEqual(frame.minY, top - layoutTolerance,
+                                        "\(what): \(name) (\(frame)) заходить за верхній край — вище за рядок стану (до \(top))",
+                                        file: file, line: line)
+            XCTAssertLessThanOrEqual(frame.maxY, bottom + layoutTolerance,
+                                     "\(what): \(name) (\(frame)) нижче за клавіатуру чи край екрана (\(bottom))", file: file, line: line)
+            XCTAssertTrue(app.buttons[id].isHittable, "\(what): \(name) не можна натиснути", file: file, line: line)
+        }
     }
 }

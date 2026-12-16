@@ -140,7 +140,8 @@ final class ReminderRepeatScreenUITests: XCTestCase {
     }
 
     /// Наявне правило (за замовчуванням) → екран «Повтори»: «Поки не перемкну», «год» → «‹ Нагадування» →
-    /// «Скасувати» → рядок правила не змінився → знову вікно правила й екран «Повтори» — кількість, 2, 10, «хв».
+    /// «Скасувати» → панель «Зміни в нагадуванні не збережуться.» → «Не зберігати» → рядок правила не змінився → знову
+    /// вікно правила й екран «Повтори» — кількість, 2, 10, «хв».
     @MainActor
     func testRepeatChangesDiscardedByCancel() throws {
         let app = launchOnSwitchScreen()
@@ -157,7 +158,7 @@ final class ReminderRepeatScreenUITests: XCTestCase {
         app.closeReminderRepeatSettings()
         XCTAssertTrue(waitForRepeatSettingsValue("кожні 10 год, поки не перемкну", in: app),
                       "Рядок «Налаштувати повтори»: «\(app.reminderRepeatSettingsRow.plainLabelAndValue)»")
-        cancelEditor(in: app)
+        cancelEditor(discarding: DiscardPanelText.editedRule, in: app)
 
         XCTAssertTrue(waitForRows([defaultRow], in: app), "Рядки: \(rowLabels(in: app))")
         XCTAssertTrue(
@@ -310,11 +311,14 @@ final class ReminderRepeatScreenUITests: XCTestCase {
     }
 
     @MainActor
-    private func cancelEditor(in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+    private func cancelEditor(discarding message: String, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
         let cancel = app.buttons[AccessibilityID.reminderEditorCancelButton]
         XCTAssertTrue(cancel.waitForExistence(timeout: uiTimeout), "Немає «Скасувати» у вікні правила", file: file, line: line)
         app.revealInReminderSheet(cancel, file: file, line: line)
         cancel.tap()
+        // Зі змінами «Скасувати» перепитує (рішення 2026-12-14).
+        expectDiscardPanel(.reminder, message: message, in: app, file: file, line: line)
+        app.discardButton(.reminder).tap()
         XCTAssertTrue(
             app.buttons[AccessibilityID.reminderEditorSaveButton].waitForNonExistence(timeout: uiTimeout),
             "Вікно правила не закрилося після «Скасувати»", file: file, line: line

@@ -96,10 +96,17 @@ enum LargestFont {
 // MARK: - Цілі слова на знімку
 
 /// Перевірка «цілими словами» пікселями знімка. Текст на знімку ділиться на рядки (смуги по висоті), а рядки — на
-/// «слова» (групи букв, між якими проміжок не менший за `wordGap`). Кожне слово тексту тест малює сам тим самим
-/// шрифтом і ділить так само. Якщо всі слова цілі, послідовність ширин на знімку (рядок за рядком, зліва направо)
-/// збігається з послідовністю ширин слів. Перенос з дефісом («Уві-/мкнено»), розрив без дефіса («Увімк/нено»)
-/// і трикрапка («СЕРЕДА, 9…») дають шматки, яких серед слів немає, — і послідовність не збігається.
+/// шматки (групи букв, між якими проміжок не менший за пробіл, 0,22 em). Кожне слово тексту тест малює сам тим самим
+/// шрифтом і міряє його ширину від першого до останнього темного стовпчика. Якщо всі слова цілі, шматки кожного рядка
+/// (зліва направо, рядок за рядком) можна поділити на сусідні групи так, що ширини груп — від початку першого шматка до
+/// кінця останнього — по черзі збігаються з ширинами слів, і група не переходить на інший рядок. Перенос з дефісом
+/// («Уві-/мкнено»), розрив без дефіса («Увімк/нено») і трикрапка («СЕРЕДА, 9…») дають на рядку групу, ширина якої з
+/// жодним словом на цьому місці не збігається.
+///
+/// Слово порівнюється цілою шириною, а не шматками: проміжок усередині слова буває майже пробілом (вузька «1» у
+/// широкій комірці цифр однакової ширини), і тоді те саме слово на знімку й у малюнку тесту ділиться на шматки
+/// по-різному — залежно від цифр (часу в стані рядка) і частки пікселя (BACKLOG «Тест великого шрифту залежить від
+/// годинника», `WholeWordsCheckTests`).
 ///
 /// Текстом вважаються нейтральні (сірі чи чорні) пікселі, темніші за світле тло: так кольорові емодзі, тло
 /// картки кольору перемикача й світлий кружечок під значком не плутаються з текстом. Тому — лише світла тема.
@@ -132,8 +139,20 @@ enum WholeWords {
         words.map(\.font.pointSize).min() ?? 17
     }
 
-    /// Ширини «слів» одного слова тексту, намальованого тестом чорним на білому в масштабі `scale`.
-    static func expectedPieces(of word: Word, em: CGFloat, scale: CGFloat) -> [CGFloat] {
+    /// Очікуване слово: ширина цілого слова на знімку (pt), допуск і саме слово (для повідомлень).
+    typealias ExpectedWord = (width: CGFloat, tolerance: CGFloat, word: String)
+
+    /// Ширина одного слова тексту, намальованого тестом чорним на білому в масштабі `scale`: від першого до останнього
+    /// темного стовпчика, хоч би на скільки шматків його ділили проміжки всередині. Слово намальоване саме, без сусідів
+    /// і шуму: тонке «—» теж рахується, хоча нижче за поріг рядка.
+    static func expectedWidth(of word: Word, em: CGFloat, scale: CGFloat) -> CGFloat? {
+        let spans = rendered(word, scale: scale)?.wordSpans(em: em, dropEdgeLines: false, minLineHeight: 0.04).flatMap { $0 } ?? []
+        guard let start = spans.map(\.start).min(), let end = spans.map(\.end).max() else { return nil }
+        return end - start
+    }
+
+    /// Слово, намальоване тестом чорним на білому з полями в масштабі `scale`.
+    private static func rendered(_ word: Word, scale: CGFloat) -> ScreenshotBitmap? {
         var attributes: [NSAttributedString.Key: Any] = [.font: word.font, .foregroundColor: UIColor.black]
         if let kern = word.kern { attributes[.kern] = kern }
         let string = NSAttributedString(string: word.text, attributes: attributes)
@@ -150,31 +169,50 @@ enum WholeWords {
                 context.fill(CGRect(origin: .zero, size: context.format.bounds.size))
                 string.draw(at: CGPoint(x: padding, y: padding))
             }
-        guard let cgImage = image.cgImage, let bitmap = ScreenshotBitmap(cgImage, scale: scale) else { return [] }
-        // Слово намальоване саме, без сусідів і шуму: тонке «—» теж рахується, хоча нижче за поріг рядка.
-        return bitmap.wordPieces(em: em, dropEdgeLines: false, minLineHeight: 0.04).flatMap { $0 }
+        guard let cgImage = image.cgImage else { return nil }
+        return ScreenshotBitmap(cgImage, scale: scale)
     }
 
-    /// Очікувані ширини (з допуском кожна) для слів `words` по порядку.
-    static func expected(_ words: [Word], scale: CGFloat) -> [(width: CGFloat, tolerance: CGFloat, word: String)] {
+    /// Очікувані ширини цілих слів (з допуском кожна) для слів `words` по порядку. Слово, яке не вдалося намалювати,
+    /// пропускається — тоді слів менше, ніж `words`.
+    static func expectedWords(_ words: [Word], scale: CGFloat) -> [ExpectedWord] {
         let em = em(of: words)
-        return words.flatMap { word in
-            expectedPieces(of: word, em: em, scale: scale)
-                .map { ($0, max(2, word.font.pointSize * 0.06), word.text) }
+        return words.compactMap { word in
+            expectedWidth(of: word, em: em, scale: scale).map { ($0, max(2, word.font.pointSize * 0.06), word.text) }
         }
     }
 
-    /// Чи збігаються знайдені ширини `found` з відрізком очікуваних `expected`, що починається з `offset`.
-    static func matches(_ found: [CGFloat], _ expected: [(width: CGFloat, tolerance: CGFloat, word: String)], at offset: Int) -> Bool {
-        guard offset >= 0, offset + found.count <= expected.count else { return false }
-        return found.indices.allSatisfy { abs(found[$0] - expected[offset + $0].width) <= expected[offset + $0].tolerance }
+    /// Номери слів, на яких можна закінчити, почавши зі слова `first`, якщо шматки рядків `lines` (по черзі) — це
+    /// слова `expected` (по черзі): кожне слово — сусідні шматки одного рядка, а ширина від початку першого з них до
+    /// кінця останнього збігається з шириною слова. Порожньо — не вдалося.
+    static func reachableWordEnds(_ lines: [[(start: CGFloat, end: CGFloat)]],
+                                  _ expected: [ExpectedWord], from first: Int) -> Set<Int> {
+        func ends(in line: [(start: CGFloat, end: CGFloat)], piece: Int, word: Int) -> Set<Int> {
+            if piece == line.count { return [word] }
+            guard word < expected.count else { return [] }
+            let target = expected[word]
+            var result = Set<Int>()
+            for last in piece..<line.count {
+                let width = line[last].end - line[piece].start
+                if width > target.width + target.tolerance { break }
+                if abs(width - target.width) <= target.tolerance {
+                    result.formUnion(ends(in: line, piece: last + 1, word: word + 1))
+                }
+            }
+            return result
+        }
+        var words: Set<Int> = [first]
+        for line in lines where !words.isEmpty {
+            words = words.reduce(into: Set<Int>()) { $0.formUnion(ends(in: line, piece: 0, word: $1)) }
+        }
+        return words
     }
 
     static func describe(_ lines: [[CGFloat]]) -> String {
         lines.map { "[" + $0.map { String(format: "%.0f", $0) }.joined(separator: " ") + "]" }.joined(separator: " ")
     }
 
-    static func describe(_ expected: [(width: CGFloat, tolerance: CGFloat, word: String)]) -> String {
+    static func describe(_ expected: [ExpectedWord]) -> String {
         expected.map { String(format: "%@ %.0f", $0.word, $0.width) }.joined(separator: " · ")
     }
 }
@@ -187,6 +225,7 @@ struct ScreenshotBitmap {
     let scale: CGFloat
     private let bytes: [UInt8]
 
+    @MainActor
     init?(_ screenshot: XCUIScreenshot, pointWidth: CGFloat) {
         guard let image = screenshot.image.cgImage, pointWidth > 0 else { return nil }
         self.init(image, scale: CGFloat(image.width) / pointWidth)
@@ -287,23 +326,29 @@ struct ScreenshotBitmap {
         return bands(of: qualifying, mergeGap: Int(2 * scale), minHeight: Int(3 * scale)).count
     }
 
-    /// Рядки тексту (`WholeWords.isTextPixel`) зверху вниз, у кожному — ширини «слів» (пункти) зліва направо.
-    /// Між рядками проміжок більший за 0,15 em (крапка над «і» лишається зі своїм рядком), між словами — не менший
-    /// за 0,22 em (пробіл), а букви в слові ближчі. Смуги нижчі за 0,2 em (окремі крапки, шум) не рахуються;
+    /// Рядки тексту (`WholeWords.isTextPixel`) зверху вниз, у кожному — шматки зліва направо: де кожен у рядку, від
+    /// лівого краю першого стовпчика до правого краю останнього, у пунктах від лівого краю знімка. Між рядками проміжок
+    /// більший за 0,15 em (крапка над «і» лишається зі своїм рядком), між шматками — не менший за 0,22 em (пробіл), а
+    /// букви в слові зазвичай ближчі. Смуги нижчі за `minLineHeight` em (окремі крапки, шум) не рахуються;
     /// `dropEdgeLines` — відкинути рядки, що торкаються верху чи низу знімка (обрізані краєм екрана);
-    /// `minLineHeight` — найменша висота рядка в em.
     /// `isText` — який піксель вважати текстом (за замовчуванням темний текст на світлому тлі).
-    func wordPieces(em: CGFloat, dropEdgeLines: Bool, minLineHeight: CGFloat = 0.2,
-                    isText isTextPixel: (RGB) -> Bool = WholeWords.isTextPixel) -> [[CGFloat]] {
+    func wordSpans(em: CGFloat, dropEdgeLines: Bool, minLineHeight: CGFloat = 0.2,
+                   isText isTextPixel: (RGB) -> Bool = WholeWords.isTextPixel) -> [[(start: CGFloat, end: CGFloat)]] {
         var text = [Bool](repeating: false, count: width * height)
         var rows = [Bool](repeating: false, count: height)
-        for y in 0..<height {
-            var count = 0
-            for x in 0..<width where isTextPixel(color(x: x, y: y)) {
-                text[y * width + x] = true
-                count += 1
+        // Байти напряму, без `color(x:y:)`: тести збираються без оптимізації, а знімків і кеглів перевіряється багато.
+        bytes.withUnsafeBufferPointer { pixels in
+            for y in 0..<height {
+                var count = 0
+                for x in 0..<width {
+                    let index = (y * width + x) * 4
+                    if isTextPixel(RGB(r: Int(pixels[index]), g: Int(pixels[index + 1]), b: Int(pixels[index + 2]))) {
+                        text[y * width + x] = true
+                        count += 1
+                    }
+                }
+                rows[y] = count >= 2
             }
-            rows[y] = count >= 2
         }
         let lines = bands(of: rows, mergeGap: Int(0.15 * em * scale), minHeight: max(1, Int(minLineHeight * em * scale)))
             .filter { !dropEdgeLines || ($0.start > 0 && $0.end < height - 1) }
@@ -314,7 +359,7 @@ struct ScreenshotBitmap {
             }
             // Шматки вужчі за 0,04 em — шум згладжування, а не букви.
             return bands(of: columns, mergeGap: Int(0.22 * em * scale), minHeight: max(1, Int(0.04 * em * scale)))
-                .map { CGFloat($0.end - $0.start + 1) / scale }
+                .map { (start: CGFloat($0.start) / scale, end: CGFloat($0.end + 1) / scale) }
         }
     }
 
@@ -352,22 +397,62 @@ extension XCTestCase {
 
 extension WholeWords {
     /// Перевірка `expectWholeWordsOnScreenshot` без твердження: чи текст `words` на знімку `bitmap` цілими словами,
-    /// і що саме знайдено (для повідомлення про помилку).
+    /// і що саме знайдено (для повідомлення про помилку). `ignoringLeadingPieces` — скільки шматків на початку першого
+    /// рядка може бути не текстом (значок перед текстом): перевірка пробує пропустити від 0 до стількох.
     static func match(_ bitmap: ScreenshotBitmap, words: [Word], startsAtTop: Bool = true, endsAtBottom: Bool = true,
+                      ignoringLeadingPieces: Int = 0,
                       isText: (ScreenshotBitmap.RGB) -> Bool = isTextPixel) -> (matched: Bool, details: String) {
-        let em = Self.em(of: words)
-        let lines = bitmap.wordPieces(em: em, dropEdgeLines: !(startsAtTop && endsAtBottom), isText: isText)
-        let found = lines.flatMap { $0 }
-        let expected = Self.expected(words, scale: bitmap.scale)
-        let offsets: [Int]
-        switch (startsAtTop, endsAtBottom) {
-        case (true, _): offsets = [0]
-        case (false, true): offsets = [expected.count - found.count]
-        case (false, false): offsets = Array(0...max(0, expected.count - found.count))
+        let expected = Self.expectedWords(words, scale: bitmap.scale)
+        guard expected.count == words.count else {
+            return (false, "Не вдалося намалювати слова \(words.map(\.text)) для порівняння")
         }
-        let fullCount = !(startsAtTop && endsAtBottom) || found.count == expected.count
-        let matched = fullCount && !found.isEmpty && offsets.contains { Self.matches(found, expected, at: $0) }
-        return (matched, "На екрані (ширини шматків по рядках, pt): \(Self.describe(lines)); очікувані слова: \(Self.describe(expected))")
+        return match(bitmap, expected: expected, em: Self.em(of: words), startsAtTop: startsAtTop, endsAtBottom: endsAtBottom,
+                     ignoringLeadingPieces: ignoringLeadingPieces, isText: isText)
+    }
+
+    /// Те саме з уже порахованими очікуваними словами `expected` (`expectedWords`) і кеглем `em` (`em(of:)`): коли
+    /// ті самі слова перевіряються на багатьох знімках, їх ширини можна рахувати один раз на масштаб.
+    static func match(_ bitmap: ScreenshotBitmap, expected: [ExpectedWord], em: CGFloat, startsAtTop: Bool = true,
+                      endsAtBottom: Bool = true, ignoringLeadingPieces: Int = 0,
+                      isText: (ScreenshotBitmap.RGB) -> Bool = isTextPixel) -> (matched: Bool, details: String) {
+        let lines = bitmap.wordSpans(em: em, dropEdgeLines: !(startsAtTop && endsAtBottom), isText: isText)
+        // Видима частина без початку тексту може починатися з будь-якого слова; без кінця — закінчуватися будь-яким.
+        let firstWords = startsAtTop ? [0] : Array(expected.indices)
+        let variants = (0...max(0, ignoringLeadingPieces)).compactMap { dropping($0, leadingPiecesOf: lines) }
+        let matched = !expected.isEmpty && lines.contains { !$0.isEmpty } && variants.contains { lines in
+            firstWords.contains { first in
+                let ends = Self.reachableWordEnds(lines, expected, from: first)
+                return endsAtBottom ? ends.contains(expected.count) : !ends.isEmpty
+            }
+        }
+        let widths = lines.map { $0.map { $0.end - $0.start } }
+        return (matched, "На екрані (ширини шматків по рядках, pt): \(Self.describe(widths)); очікувані слова (ширина цілого слова): \(Self.describe(expected))")
+    }
+
+    /// Текст `text` на знімку `bitmap` цілими словами системного шрифту вагою `weight` якогось одного кегля з `sizes`
+    /// (за порядком): кегль на екрані тест не знає точно (застосунок може його обмежувати). Подробиці — для першого
+    /// кегля з `sizes`.
+    static func matchAtSomeSize(_ bitmap: ScreenshotBitmap, text: String, sizes: [CGFloat], weight: UIFont.Weight,
+                                ignoringLeadingPieces: Int = 0,
+                                isText: (ScreenshotBitmap.RGB) -> Bool = isTextPixel) -> (matched: Bool, details: String) {
+        var details = ""
+        for size in sizes {
+            let words = LargestFont.words(in: text).map { Word(text: $0, font: UIFont.systemFont(ofSize: size, weight: weight)) }
+            let result = match(bitmap, words: words, ignoringLeadingPieces: ignoringLeadingPieces, isText: isText)
+            if result.matched { return (true, "Цілими словами за кегля \(size) pt") }
+            if details.isEmpty { details = "Для \(size) pt: \(result.details)" }
+        }
+        return (false, details)
+    }
+
+    /// Рядки `lines` без перших `count` шматків першого непорожнього рядка; `nil`, якщо стількох там немає.
+    private static func dropping(_ count: Int, leadingPiecesOf lines: [[(start: CGFloat, end: CGFloat)]])
+        -> [[(start: CGFloat, end: CGFloat)]]? {
+        guard count > 0 else { return lines }
+        guard let index = lines.firstIndex(where: { !$0.isEmpty }), lines[index].count >= count else { return nil }
+        var result = lines
+        result[index].removeFirst(count)
+        return result
     }
 }
 

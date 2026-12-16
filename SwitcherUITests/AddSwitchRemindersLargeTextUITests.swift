@@ -9,8 +9,10 @@ import XCTest
 ///
 /// Цілі слова — пікселями (`WholeWords`, як у `NotificationCardsWholeWordsUITests`): ширини «слів» на знімку кнопки
 /// мають збігатися зі словами «Додати» і «нагадування», намальованими тестом шрифтом `.body.weight(.medium)` якогось
-/// одного кегля від найбільшого (accessibility XXXL) до звичайного (large). Плюс перед текстом (у рядку тексту чи
-/// окремою колонкою) — один зайвий шматок на початку, його тест пропускає. Порване слово дає зайві шматки.
+/// одного кегля від найбільшого (accessibility XXXL) до звичайного (large) — ширинами цілих слів (`WholeWords.match`).
+/// Плюс перед текстом (у рядку тексту чи окремою колонкою) — один зайвий шматок на початку, його тест пропускає.
+/// Порване слово дає на рядку шматки, які в жодне слово не складаються (`WholeWordsCheckTests` перевіряє, що
+/// «нагадува-/ння» так ловиться).
 ///
 /// Тести — у світлій темі. Проганяти на «iPhone SE narrow» (375 pt); на ширших екранах вони теж мають проходити.
 final class AddSwitchRemindersLargeTextUITests: XCTestCase {
@@ -88,28 +90,16 @@ final class AddSwitchRemindersLargeTextUITests: XCTestCase {
                                        .cropped(to: button.frame.insetBy(dx: 6, dy: 4)),
                                    "\(what): не вдалося прочитати знімок екрана", file: file, line: line)
 
-        let text = "Додати нагадування"
         let largest = UIFont.preferredFont(forTextStyle: .body,
                                            compatibleWith: UITraitCollection(preferredContentSizeCategory: .accessibilityExtraExtraExtraLarge)).pointSize
         let regular = UIFont.preferredFont(forTextStyle: .body,
                                            compatibleWith: UITraitCollection(preferredContentSizeCategory: .large)).pointSize
-        func words(_ size: CGFloat) -> [WholeWords.Word] {
-            LargestFont.words(in: text).map { WholeWords.Word(text: $0, font: UIFont.systemFont(ofSize: size, weight: .medium)) }
-        }
-        var details = ""
-        for size in stride(from: largest, through: regular, by: -0.5) {
-            let words = words(size)
-            let lines = bitmap.wordPieces(em: WholeWords.em(of: words), dropEdgeLines: false)
-            let found = lines.flatMap { $0 }
-            let expected = WholeWords.expected(words, scale: bitmap.scale)
-            // Плюс перед текстом — один зайвий шматок на початку.
-            let withoutPlus = found.count == expected.count + 1 ? Array(found.dropFirst()) : found
-            if withoutPlus.count == expected.count, WholeWords.matches(withoutPlus, expected, at: 0) { return }
-            if size == largest {
-                details = "На екрані (ширини шматків по рядках, pt): \(WholeWords.describe(lines)); очікувані слова: \(WholeWords.describe(expected))"
-            }
-        }
-        XCTFail("\(what): текст не цілими словами за жодного кегля від \(largest) до \(regular) pt — порване слово, перенос з дефісом чи трикрапка. Для \(largest) pt: \(details)",
-                file: file, line: line)
+        // Плюс перед текстом — один зайвий шматок на початку першого рядка.
+        let result = WholeWords.matchAtSomeSize(bitmap, text: "Додати нагадування",
+                                                sizes: Array(stride(from: largest, through: regular, by: -0.5)),
+                                                weight: .medium, ignoringLeadingPieces: 1)
+        XCTAssertTrue(result.matched,
+                      "\(what): текст не цілими словами за жодного кегля від \(largest) до \(regular) pt — порване слово, перенос з дефісом чи трикрапка. \(result.details)",
+                      file: file, line: line)
     }
 }

@@ -2,7 +2,8 @@ import UIKit
 import XCTest
 
 /// Панель «Скасувати» у вікні «Новий перемикач» на найвужчому iPhone з великим шрифтом (рішення 2026-12-11: своя
-/// панель замість системного меню). Знахідка tester 2026-12-11: на iOS 26 системне меню — спливне вікно посеред
+/// панель замість системного меню). Та сама панель з новими текстами (рішення 2026-12-14): «Перемикач не збережеться.»
+/// і у вікні правила — «Нове нагадування не збережеться.», «Зміни в нагадуванні не збережуться.» — на найбільшому шрифті. Знахідка tester 2026-12-11: на iOS 26 системне меню — спливне вікно посеред
 /// екрана, і в ньому рвуться слова навіть на звичайному шрифті («нага-/дування не збережу-/ться»), а на «iPhone SE
 /// narrow» з accessibility XXXL кнопку «Продовжити редагування» обрізано — натиснути її не можна.
 ///
@@ -72,11 +73,59 @@ final class AddSwitchDiscardPanelLargeTextUITests: XCTestCase {
                                  "Кнопки стовпцем: першою має йти «Продовжити редагування» (\(keep)), а не «Не зберігати» (\(discard))")
     }
 
+    // MARK: - Нові тексти панелі (рішення 2026-12-14)
+
+    /// Найбільший шрифт, «Новий перемикач» лише з назвою → «Скасувати» → «Перемикач не збережеться.» цілими словами.
+    @MainActor
+    func testSwitchOnlyPanelIsWholeWordsAtLargestFont() throws {
+        let app = launchInLightTheme(arguments: largestFontLaunchArguments)
+        app.openAddSwitchScreen()
+        app.typeAddSwitchName("Газ горить")
+        app.tapAddSwitchCancel()
+        try expectPanelIsWholeWordsAndTappable(.addSwitch, message: DiscardPanelText.switchOnly, size: "accessibility XXXL", in: app)
+    }
+
+    /// Найбільший шрифт, нове правило зі зміною → «Скасувати» → «Нове нагадування не збережеться.» цілими словами.
+    @MainActor
+    func testNewRulePanelIsWholeWordsAtLargestFont() throws {
+        let app = launchInLightTheme(arguments: largestFontLaunchArguments)
+        app.openAddSwitchScreen()
+        app.openNewReminderFromAddSwitchScreen()
+        changeReminderCondition(in: app)
+        app.tapReminderEditorCancel()
+        try expectPanelIsWholeWordsAndTappable(.reminder, message: DiscardPanelText.newRule, size: "accessibility XXXL", in: app)
+    }
+
+    /// Найбільший шрифт, наявна чернетка зі зміною → «Скасувати» → «Зміни в нагадуванні не збережуться.» цілими словами.
+    @MainActor
+    func testEditedRulePanelIsWholeWordsAtLargestFont() throws {
+        let app = launchInLightTheme(arguments: largestFontLaunchArguments)
+        app.openAddSwitchScreen()
+        app.addDraftReminderOnAddSwitchScreen()
+        let row = app.buttons.matching(identifier: AccessibilityID.reminderRow).firstMatch
+        app.revealInAddSwitchSheet(row)
+        row.tap()
+        XCTAssertTrue(app.buttons[AccessibilityID.reminderEditorSaveButton].waitForExistence(timeout: uiTimeout),
+                      "Натискання на рядок чернетки не відкрило вікно правила")
+        changeReminderCondition(in: app)
+        app.tapReminderEditorCancel()
+        try expectPanelIsWholeWordsAndTappable(.reminder, message: DiscardPanelText.editedRule, size: "accessibility XXXL", in: app)
+    }
+
+    /// У відкритому вікні правила «Коли вимкнено» (прокручує до варіанта, якщо треба).
+    @MainActor
+    private func changeReminderCondition(in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        let option = app.buttons[AccessibilityID.reminderConditionOption("off")]
+        XCTAssertTrue(option.waitForExistence(timeout: uiTimeout), "Немає варіанта «Коли вимкнено»", file: file, line: line)
+        app.revealInReminderSheet(option, file: file, line: line)
+        option.tap()
+        XCTAssertTrue(waitForSelected(option), "Натискання не обрало «Коли вимкнено»", file: file, line: line)
+    }
+
     // MARK: - Перевірки
 
-    /// Чернетка → «Скасувати» → панель (див. `expectDiscardPanel`: обидві кнопки на екрані й доступні; першою —
-    /// «Продовжити редагування»: у стовпці вище, у рядку ліворуч) → текст і обидві кнопки цілими словами → «Продовжити
-    /// редагування» → панель зникла, вікно «Новий перемикач» з чернеткою на місці.
+    /// Чернетка → «Скасувати» → панель «Перемикач і 1 нагадування не збережуться.» (`expectPanelIsWholeWordsAndTappable`)
+    /// → після «Продовжити редагування» чернетка на місці.
     @MainActor
     private func expectPanelWholeWordsAndTappable(arguments: [String], size: String,
                                                   file: StaticString = #filePath, line: UInt = #line) throws {
@@ -84,11 +133,23 @@ final class AddSwitchDiscardPanelLargeTextUITests: XCTestCase {
         app.openAddSwitchScreen(file: file, line: line)
         app.addDraftReminderOnAddSwitchScreen(file: file, line: line)
         app.tapAddSwitchCancel(file: file, line: line)
-        expectDiscardPanel(reminderWord: "1 нагадування", in: app, file: file, line: line)
-        attach(app.screenshot(), named: "Панель «Скасувати», \(size)")
+        try expectPanelIsWholeWordsAndTappable(.addSwitch, message: "Перемикач і 1 нагадування не збережуться.", size: size,
+                                               in: app, file: file, line: line)
+        XCTAssertEqual(app.buttons.matching(identifier: AccessibilityID.reminderRow).count, 1,
+                       "\(size): чернетка загубилася після «Продовжити редагування»", file: file, line: line)
+    }
 
-        let keep = app.addSwitchKeepEditingButton.frame
-        let discard = app.addSwitchDiscardButton.frame
+    /// Відкрита панель `ids` з текстом `message` (див. `expectDiscardPanel`: обидві кнопки на екрані й доступні; першою —
+    /// «Продовжити редагування»: у стовпці вище, у рядку ліворуч) → текст і обидві кнопки цілими словами → «Продовжити
+    /// редагування» → панель зникла, вікно під нею на місці.
+    @MainActor
+    private func expectPanelIsWholeWordsAndTappable(_ ids: DiscardPanelIDs, message: String, size: String, in app: XCUIApplication,
+                                                    file: StaticString = #filePath, line: UInt = #line) throws {
+        expectDiscardPanel(ids, message: message, in: app, file: file, line: line)
+        attach(app.screenshot(), named: "Панель «Не зберігати» (\(ids.panel)), \(size)")
+
+        let keep = app.keepEditingButton(ids).frame
+        let discard = app.discardButton(ids).frame
         if Self.areStacked(keep, discard) {
             XCTAssertLessThanOrEqual(keep.maxY, discard.minY + layoutTolerance,
                                      "\(size): кнопки стовпцем, але першою йде «Не зберігати» (\(discard)), а не «Продовжити редагування» (\(keep))",
@@ -99,22 +160,20 @@ final class AddSwitchDiscardPanelLargeTextUITests: XCTestCase {
                                      file: file, line: line)
         }
 
-        try expectWholeWords(of: app.addSwitchDiscardMessage, what: "Текст панелі (\(size))", crop: .zero, in: app,
+        try expectWholeWords(of: app.discardMessage(ids), what: "Текст панелі «\(message)» (\(size))", crop: .zero, in: app,
                              file: file, line: line)
         // Усередину від країв кнопки: заокруглення й тло довкола не плутаються з текстом.
         let buttonCrop = CGSize(width: 16, height: 4)
-        try expectWholeWords(of: app.addSwitchDiscardButton, what: "«Не зберігати» (\(size))", crop: buttonCrop, in: app,
+        try expectWholeWords(of: app.discardButton(ids), what: "«Не зберігати» (\(size))", crop: buttonCrop, in: app,
                              file: file, line: line)
-        try expectWholeWords(of: app.addSwitchKeepEditingButton, what: "«Продовжити редагування» (\(size))", crop: buttonCrop,
+        try expectWholeWords(of: app.keepEditingButton(ids), what: "«Продовжити редагування» (\(size))", crop: buttonCrop,
                              in: app, file: file, line: line)
 
-        app.addSwitchKeepEditingButton.tap()
-        XCTAssertTrue(app.addSwitchDiscardPanel.waitForNonExistence(timeout: uiTimeout),
+        app.keepEditingButton(ids).tap()
+        XCTAssertTrue(app.discardPanel(ids).waitForNonExistence(timeout: uiTimeout),
                       "\(size): панель не зникла після «Продовжити редагування»", file: file, line: line)
-        XCTAssertTrue(app.addSwitchNameField.exists, "\(size): «Продовжити редагування» закрило вікно «Новий перемикач»",
+        XCTAssertTrue(app.anyElement(ids.window).exists, "\(size): «Продовжити редагування» закрило вікно \(ids.windowName)",
                       file: file, line: line)
-        XCTAssertEqual(app.buttons.matching(identifier: AccessibilityID.reminderRow).count, 1,
-                       "\(size): чернетка загубилася після «Продовжити редагування»", file: file, line: line)
     }
 
     /// Текст елемента (мітка — як на екрані) на одному знімку — цілими словами за якогось одного кегля, накреслення

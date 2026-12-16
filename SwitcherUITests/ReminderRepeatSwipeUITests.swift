@@ -53,6 +53,17 @@ final class ReminderRepeatSwipeUITests: XCTestCase {
     /// Нове правило → екран «Повтори» → вертикальна прокрутка вгору й униз посередині екрана, потім ще раз
     /// пальцем біля самого лівого краю з легким відхиленням вправо (як рука веде палець) → екран «Повтори»
     /// лишився на місці.
+    ///
+    /// Униз палець веде повільно й зупиняється перед тим, як відпустити. Вміст «Повторів» уміщається на екрані, тож
+    /// жест униз — це ще й системний жест закриття аркуша: швидкий змах униз (`.fast`) закриває весь аркуш правила
+    /// 5 з 5 разів — і на «Повторах», і на головному вікні правила, — а `.default` і `.slow` — 0 з 5 (перевірка
+    /// 2026-12-14, iPhone 17e). Із `.default` жест біля порогу змаху, і під навантаженням симулятора аркуш зрідка
+    /// закривався — це й були падіння «Прокрутка вниз … закрила екран «Повтори»» (за записом екрана закривався весь
+    /// аркуш, переходу «назад» не було). Жест «назад» починається від руху пальця вбік, а не від швидкості, тож
+    /// повільний жест униз перевіряє те саме, що й раніше. Жест угору лишається `.default` — саме він (з відхиленням
+    /// вправо біля лівого краю) перевіряє, що вертикальна прокрутка не стає «назад»; його не уповільнювати: угору
+    /// аркуш не закривається, а повільний жест перевіряв би менше. Що швидкий змах униз зі змінами аркуша не
+    /// закриває, перевіряє `ReminderEditorSwipeDownUITests`.
     @MainActor
     func testVerticalScrollKeepsRepeatScreen() throws {
         let app = launchOnSwitchScreen()
@@ -64,11 +75,9 @@ final class ReminderRepeatSwipeUITests: XCTestCase {
         // (x на початку, x у кінці) у частках ширини: посередині — і біля краю, звідки починається жест «назад».
         for (startX, endX) in [(0.5, 0.55), (0.02, 0.08)] {
             drag(in: app, fromX: startX, fromY: 0.75, toX: endX, toY: 0.3)
-            XCTAssertTrue(stays(app.reminderRepeatScreen, withoutBecoming: "exists == false", for: quietPeriod),
-                          "Прокрутка вгору (x \(startX)→\(endX)) закрила екран «Повтори»")
-            drag(in: app, fromX: startX, fromY: 0.3, toX: endX, toY: 0.75)
-            XCTAssertTrue(stays(app.reminderRepeatScreen, withoutBecoming: "exists == false", for: quietPeriod),
-                          "Прокрутка вниз (x \(startX)→\(endX)) закрила екран «Повтори»")
+            expectRepeatScreenStays(after: "Прокрутка вгору (x \(startX)→\(endX))", in: app)
+            drag(in: app, fromX: startX, fromY: 0.3, toX: endX, toY: 0.75, velocity: .slow, hold: 0.3)
+            expectRepeatScreenStays(after: "Прокрутка вниз (x \(startX)→\(endX))", in: app)
         }
 
         app.revealInReminderSheet(back)
@@ -170,16 +179,30 @@ final class ReminderRepeatSwipeUITests: XCTestCase {
         start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.5)
     }
 
-    /// Перетягування пальцем між точками у частках вікна.
+    /// Перетягування пальцем між точками у частках вікна; `hold` — скільки палець стоїть у кінці, перш ніж відпустити.
     @MainActor
-    private func drag(in app: XCUIApplication, fromX: CGFloat, fromY: CGFloat, toX: CGFloat, toY: CGFloat) {
+    private func drag(in app: XCUIApplication, fromX: CGFloat, fromY: CGFloat, toX: CGFloat, toY: CGFloat,
+                      velocity: XCUIGestureVelocity = .default, hold: TimeInterval = 0.05) {
         let window = app.windows.element(boundBy: 0)
         let start = window.coordinate(withNormalizedOffset: CGVector(dx: fromX, dy: fromY))
         let end = window.coordinate(withNormalizedOffset: CGVector(dx: toX, dy: toY))
-        start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .default, thenHoldForDuration: 0.05)
+        start.press(forDuration: 0.05, thenDragTo: end, withVelocity: velocity, thenHoldForDuration: hold)
     }
 
     // MARK: - Перевірки
+
+    /// Екран «Повтори» не зник за `quietPeriod`. Якщо зник — у повідомленні сказано, що сталося: перехід «назад» на
+    /// головне вікно правила (є «Зберегти») чи закриття всього аркуша правила (видно екран перемикача).
+    @MainActor
+    private func expectRepeatScreenStays(after gesture: String, in app: XCUIApplication,
+                                         file: StaticString = #filePath, line: UInt = #line) {
+        guard !stays(app.reminderRepeatScreen, withoutBecoming: "exists == false", for: quietPeriod) else { return }
+        // Головне вікно після переходу «назад» з'являється з анімацією — чекати, а не читати одразу.
+        let outcome = app.buttons[AccessibilityID.reminderEditorSaveButton].waitForExistence(timeout: 2)
+            ? "перехід «назад» на головне вікно правила"
+            : "закрився весь аркуш правила (видно екран перемикача)"
+        XCTFail("\(gesture) закрила екран «Повтори»: \(outcome)", file: file, line: line)
+    }
 
     /// Чекає, поки рамка елемента перестане рухатися (анімація переходу чи повернення скінчилася).
     @MainActor

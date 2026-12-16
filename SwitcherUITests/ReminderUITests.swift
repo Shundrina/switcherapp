@@ -68,14 +68,15 @@ final class ReminderUITests: XCTestCase {
         XCTAssertTrue(waitForRows(["Через 30 хв, коли увімкнено · 2 рази кожні 10 хв"], in: app), "Рядки: \(rowLabels(in: app))")
     }
 
-    /// Нове правило: «Скасувати» після змін → вікно закрилося, рядків немає.
+    /// Нове правило: «Скасувати» після змін → панель «Нове нагадування не збережеться.» → «Не зберігати» → вікно
+    /// закрилося, рядків немає.
     @MainActor
     func testCancelNewReminderAddsNothing() throws {
         let app = launchOnSwitchScreen()
 
         openNewReminderEditor(in: app)
         select(conditionOption("off", in: app), what: "«Коли вимкнено»")
-        cancelEditor(in: app)
+        cancelEditor(discarding: DiscardPanelText.newRule, in: app)
 
         XCTAssertTrue(
             stays(app.buttons[AccessibilityID.reminderRow], withoutBecoming: "exists == true", for: quietPeriod),
@@ -189,7 +190,8 @@ final class ReminderUITests: XCTestCase {
         XCTAssertTrue(waitForRows(["Через 120 хв, коли увімкнено · 2 рази кожні 10 хв"], in: app), "Рядки: \(rowLabels(in: app))")
     }
 
-    /// Наявне правило: змінити умову й одиницю → «Скасувати» → рядок не змінився.
+    /// Наявне правило: змінити умову й одиницю → «Скасувати» → панель «Зміни в нагадуванні не збережуться.» → «Не
+    /// зберігати» → рядок не змінився.
     @MainActor
     func testCancelEditingKeepsReminder() throws {
         let app = launchOnSwitchScreen()
@@ -198,7 +200,7 @@ final class ReminderUITests: XCTestCase {
         openReminderRow(in: app)
         select(conditionOption("always", in: app), what: "«Завжди»")
         select(unitOption("days", in: app), what: "дні")
-        cancelEditor(in: app)
+        cancelEditor(discarding: DiscardPanelText.editedRule, in: app)
 
         XCTAssertTrue(waitForRows(["Через 30 хв, коли увімкнено · 2 рази кожні 10 хв"], in: app), "Рядки: \(rowLabels(in: app))")
         XCTAssertTrue(
@@ -388,11 +390,15 @@ final class ReminderUITests: XCTestCase {
         XCTAssertTrue(save.waitForNonExistence(timeout: uiTimeout), "Вікно правила не закрилося після «Зберегти»", file: file, line: line)
     }
 
+    /// «Скасувати» у вікні зі змінами → панель «Не зберігати» з текстом `message` (рішення 2026-12-14) → «Не зберігати» →
+    /// вікно правила закрилося.
     @MainActor
-    private func cancelEditor(in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+    private func cancelEditor(discarding message: String, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
         let cancel = app.buttons[AccessibilityID.reminderEditorCancelButton]
         XCTAssertTrue(cancel.waitForExistence(timeout: uiTimeout), "Немає «Скасувати» у вікні правила", file: file, line: line)
         cancel.tap()
+        expectDiscardPanel(.reminder, message: message, in: app, file: file, line: line)
+        app.discardButton(.reminder).tap()
         XCTAssertTrue(
             app.buttons[AccessibilityID.reminderEditorSaveButton].waitForNonExistence(timeout: uiTimeout),
             "Вікно правила не закрилося після «Скасувати»", file: file, line: line

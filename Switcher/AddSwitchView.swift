@@ -26,14 +26,6 @@ struct AddSwitchView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
-                SheetHeader(
-                    confirmTitle: "Додати",
-                    isConfirmEnabled: !savedName.isEmpty,
-                    cancelIdentifier: "addSwitchCancelButton",
-                    confirmIdentifier: "addSwitchSaveButton",
-                    onCancel: cancel,
-                    onConfirm: save
-                )
                 Text("Новий перемикач")
                     .font(.title.bold())
                     .foregroundStyle(Theme.ink)
@@ -106,17 +98,27 @@ struct AddSwitchView: View {
                     .accessibilityIdentifier("addSwitchPreview")
                 }
             }
-            .padding(16)
+            .padding([.horizontal, .bottom], 16)
+            .padding(.top, 12)
         }
+        .pinnedSheetHeader(SheetHeader(
+            confirmTitle: "Додати",
+            isConfirmEnabled: !savedName.isEmpty,
+            cancelIdentifier: "addSwitchCancelButton",
+            confirmIdentifier: "addSwitchSaveButton",
+            onCancel: cancel,
+            onConfirm: save
+        ))
         .background(Theme.background)
         .tint(Theme.ink)
         .presentationBackground(Theme.background)
         .presentationDragIndicator(.visible)
         .tracksUnsavedChanges(form.hasChanges)
-        // Чернетки нагадувань не губляться від випадкового свайпу: «Скасувати» перепитає своєю панеллю.
-        .interactiveDismissDisabled(form.confirmsCancel)
+        // Введене не губиться від випадкового змаху: аркуш лишається, а змах, як і «Скасувати», показує панель.
+        .blocksSwipeDismiss(form.confirmsCancel, onAttempt: askToDiscard)
         .sheet(isPresented: $isConfirmingDiscard) {
-            AddSwitchDiscardPanel(reminderCount: form.reminders.count) { dismiss() }
+            DiscardChangesPanel(message: NewSwitchForm.discardMessage(reminderCount: form.reminders.count),
+                                idPrefix: "addSwitch") { dismiss() }
         }
         .sheet(item: $draftTarget) { target in
             ReminderEditorView(form: form, target: target) { draft in
@@ -194,16 +196,19 @@ struct AddSwitchView: View {
 
     private func cancel() {
         if form.confirmsCancel {
-            // Без фокуса: інакше клавіатура лишається над низькою панеллю, а після панелі в полі — рамка фокуса.
-            // Знімаємо його одразу через UIKit, а не лише прапорцями: поле, що віддає фокус у `updateUIView` разом
-            // із показом панелі, підвішувало застосунок.
-            UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
-            isNameFocused = false
-            isNoteFocused = false
-            isConfirmingDiscard = true
+            askToDiscard()
         } else {
             dismiss()
         }
+    }
+
+    /// Панель «Не зберігати» — на «Скасувати» і на змах униз. Поки видно панель, поле без фокуса: інакше клавіатура
+    /// закриває її кнопки. Після «Продовжити редагування» UIKit сам повертає клавіатуру в те саме поле (так і
+    /// задумано: людина повертається туди, де була).
+    private func askToDiscard() {
+        isNameFocused = false
+        isNoteFocused = false
+        isConfirmingDiscard = true
     }
 
     private func save() {

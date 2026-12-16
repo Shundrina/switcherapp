@@ -32,7 +32,8 @@ final class AddSwitchKeyboardUITests: XCTestCase {
 
     /// Ввели назву, натиснули «Готово» на клавіатурі → клавіатура сховалася, поле без фокуса,
     /// екран додавання відкритий, назва в полі, «Додати» доступна. Повторно: торкнулися поля,
-    /// знову «Готово» → те саме. «Скасувати» → у списку перемикача з цією назвою немає.
+    /// знову «Готово» → те саме. «Скасувати» → панель «Перемикач не збережеться.» → «Не зберігати» → у списку
+    /// перемикача з цією назвою немає.
     @MainActor
     func testDoneOnKeyboardHidesKeyboardWithoutCreatingSwitch() throws {
         let app = XCUIApplication.launchedForTesting()
@@ -56,8 +57,11 @@ final class AddSwitchKeyboardUITests: XCTestCase {
         let cancel = app.buttons[AccessibilityID.addSwitchCancelButton]
         XCTAssertTrue(cancel.waitForExistence(timeout: uiTimeout), "Немає кнопки «Скасувати» на екрані додавання")
         cancel.tap()
-        XCTAssertTrue(field.waitForNonExistence(timeout: uiTimeout), "«Скасувати» не закрило екран додавання")
-        XCTAssertTrue(waitUntilHittable(app.addSwitchButton), "Список не показано після «Скасувати»")
+        // З назвою «Скасувати» перепитує (рішення 2026-12-14).
+        expectDiscardPanel(.addSwitch, message: DiscardPanelText.switchOnly, in: app)
+        app.addSwitchDiscardButton.tap()
+        XCTAssertTrue(field.waitForNonExistence(timeout: uiTimeout), "«Скасувати» → «Не зберігати» не закрило екран додавання")
+        XCTAssertTrue(waitUntilHittable(app.addSwitchButton), "Список не показано після «Не зберігати»")
         XCTAssertFalse(app.row(named: name).exists, "Перемикач «\(name)» створився, хоча «Додати» не натискали")
     }
 

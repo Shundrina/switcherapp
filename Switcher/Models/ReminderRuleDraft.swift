@@ -6,6 +6,12 @@ nonisolated struct ReminderRuleDraft: Equatable {
     /// планувальник планує як були; у вікні правила таке число треба виправити, щоб зберегти.
     static let amountRange = 1...120
 
+    /// Текст панелі «Скасувати» у вікні правила зі змінами: `isNew` — нове правило чи нова чернетка, інакше —
+    /// збережене правило чи вже додана чернетка.
+    static func discardMessage(isNew: Bool) -> String {
+        isNew ? "Нове нагадування не збережеться." : "Зміни в нагадуванні не збережуться."
+    }
+
     var kind: ReminderKind = .afterDuration {
         didSet {
             if kind != oldValue { repeats = kind == .atTime ? false : unit.repeatsByDefault }

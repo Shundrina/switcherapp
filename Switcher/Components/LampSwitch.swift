@@ -23,6 +23,10 @@ struct LampSwitch: View {
                     .padding(inset)
             }
             .animation(.spring(response: 0.35, dampingFraction: 0.6), value: isOn)
+            // Пружина — лише для повзунка й кольору всередині. Без групи вона підхоплювала й переїзд самого тумблера,
+            // коли `isOn` змінюється разом із розкладкою (тип правила вмикає й вимикає «Повторювати»): картка
+            // перескакувала на нове місце, а тумблер окремо «доїжджав» до неї.
+            .geometryGroup()
     }
 }
 
@@ -40,6 +44,9 @@ struct LampToggleStyle: ToggleStyle {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        // Те саме для власного натискання: інакше анімація натискання кнопки підхоплює переїзд тумблера, коли
+        // разом із ним зсувається вміст довкола (вимкнули «Повторювати» — прокрутка, що впирається в низ, підтягує картку).
+        .geometryGroup()
         .sensoryFeedback(.selection, trigger: configuration.isOn)
         .accessibilityRepresentation {
             Toggle(isOn: configuration.$isOn) { configuration.label }

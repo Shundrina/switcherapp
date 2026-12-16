@@ -9,7 +9,8 @@ import XCTest
 /// - чернетки записуються разом із перемикачем лише на «Додати»; «Скасувати» з чернетками — своя панель знизу поверх
 ///   вікна (не системне меню): «Перемикач і N нагадування не збережуться.» / головна «Продовжити редагування» (пігулка
 ///   `ink`) / «Не зберігати» червоним текстом, свайп униз по панелі — як «Продовжити редагування»; свайп униз по
-///   вікну з чернетками не закриває; чернетки — незбережені зміни для натискання сповіщення, а після «Не зберігати»
+///   вікну з чернетками не закриває, а показує ту саму панель (рішення 2026-12-14; панель і для назви чи примітки
+///   без чернеток — `AddSwitchDiscardPanelUITests`); чернетки — незбережені зміни для натискання сповіщення, а після «Не зберігати»
 ///   натискання сповіщення знову відкриває екран перемикача;
 /// - дозвіл питають, коли зберігають першу чернетку; без дозволу — «Не прийде» в рядках чернеток і картка на
 ///   головному після «Додати»; з дозволом — рядок «Затисніть сповіщення…» під чернетками.
@@ -224,20 +225,19 @@ final class AddSwitchRemindersUITests: XCTestCase {
         XCTAssertEqual(app.reminderRowLabels, [], "У новому вікні лишилися чернетки з відкинутого")
     }
 
-    /// Без чернеток (назва, примітка й колір змінені) «Скасувати» закриває вікно одразу, без панелі → те саме після
-    /// чернетки, яку видалили: рядків немає — панелі немає.
+    /// Без назви, примітки й чернеток «Скасувати» закриває вікно одразу, без панелі → те саме після чернетки, яку
+    /// видалили: рядків немає (і назви з приміткою немає) — панелі немає. З назвою чи приміткою панель є (рішення
+    /// 2026-12-14) — це перевіряє `AddSwitchDiscardPanelUITests`.
     @MainActor
-    func testCancelWithoutDraftsClosesAtOnceWithoutPanel() throws {
+    func testCancelWithoutChangesClosesAtOnceWithoutPanel() throws {
         let app = XCUIApplication.launchedForTesting()
         app.openAddSwitchScreen()
-        app.typeAddSwitchName(switchName)
 
         app.tapAddSwitchCancel()
 
-        XCTAssertTrue(app.addSwitchNameField.waitForNonExistence(timeout: uiTimeout), "«Скасувати» без чернеток не закрило вікно")
-        XCTAssertFalse(app.addSwitchDiscardPanel.exists, "Без чернеток «Скасувати» показало панель")
+        XCTAssertTrue(app.addSwitchNameField.waitForNonExistence(timeout: uiTimeout), "«Скасувати» без змін не закрило вікно")
+        XCTAssertFalse(app.addSwitchDiscardPanel.exists, "Без змін «Скасувати» показало панель")
         XCTAssertTrue(waitUntilHittable(app.addSwitchButton), "Список не показано після «Скасувати»")
-        XCTAssertFalse(app.row(named: switchName).exists, "Перемикач «\(switchName)» створився після «Скасувати»")
 
         app.openAddSwitchScreen()
         app.addDraftReminderOnAddSwitchScreen()
@@ -254,10 +254,11 @@ final class AddSwitchRemindersUITests: XCTestCase {
         XCTAssertFalse(app.addSwitchDiscardPanel.exists, "Після видалення чернетки «Скасувати» показало панель")
     }
 
-    /// Без чернеток свайп униз закриває вікно (жест справний) → знову «+» → чернетка → свайп униз не закриває:
-    /// вікно й рядок на місці.
+    /// Без змін свайп униз закриває вікно (жест справний) → знову «+» → чернетка → свайп униз не закриває, а показує
+    /// панель «Перемикач і 1 нагадування не збережуться.» (рішення 2026-12-14, як «Скасувати») → «Продовжити
+    /// редагування» → вікно й рядок на місці.
     @MainActor
-    func testSwipeDownClosesOnlyWithoutDrafts() throws {
+    func testSwipeDownClosesWithoutChangesAndAsksWithDrafts() throws {
         let app = XCUIApplication.launchedForTesting()
         app.openAddSwitchScreen()
         app.swipeDownAddSwitchSheet()
@@ -269,8 +270,12 @@ final class AddSwitchRemindersUITests: XCTestCase {
         app.addDraftReminderOnAddSwitchScreen()
         app.swipeDownAddSwitchSheet()
 
+        XCTAssertTrue(app.addSwitchNameField.exists, "Свайп униз закрив вікно з чернеткою")
+        expectDiscardPanel(reminderWord: "1 нагадування", in: app)
+        app.addSwitchKeepEditingButton.tap()
+        XCTAssertTrue(app.addSwitchDiscardPanel.waitForNonExistence(timeout: uiTimeout), "Панель не зникла після «Продовжити редагування»")
         XCTAssertTrue(stays(app.addSwitchNameField, withoutBecoming: "exists == false", for: quietPeriod),
-                      "Свайп униз закрив вікно з чернеткою")
+                      "Після свайпу й «Продовжити редагування» вікно з чернеткою закрилося")
         XCTAssertTrue(waitUntilHittable(app.addSwitchSaveButton), "Вікно «Новий перемикач» не повернулося на місце після свайпу")
         XCTAssertEqual(app.reminderRowLabels, [defaultRowOn], "Чернетка загубилася після свайпу")
     }

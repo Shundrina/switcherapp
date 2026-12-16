@@ -243,19 +243,20 @@ final class NameTextField: UITextField {
         didSet { applyFocus() }
     }
 
+    private let deferredResign = DeferredResign()
+
     override func didMoveToWindow() {
         super.didMoveToWindow()
         applyFocus()
     }
 
-    /// Не скидати прапорець фокуса в тій самій дії, що показує аркуш: `resignFirstResponder()` звідси під час
-    /// `updateUIView` підвішує застосунок. Спершу зняти фокус через UIKit — див. `AddSwitchView.cancel()` і BACKLOG.
+    /// Фокус знімається відкладено — див. `DeferredResign`.
     private func applyFocus() {
         guard window != nil else { return }
         if wantsFocus, !isFirstResponder {
             becomeFirstResponder()
         } else if !wantsFocus, isFirstResponder {
-            resignFirstResponder()
+            deferredResign.schedule(for: self) { [weak self] in self?.wantsFocus == false }
         }
     }
 }
@@ -279,6 +280,8 @@ final class PlaceholderTextView: UITextView {
     var wantsFocus = false {
         didSet { applyFocus() }
     }
+
+    private let deferredResign = DeferredResign()
 
     override var text: String! {
         didSet {
@@ -355,14 +358,13 @@ final class PlaceholderTextView: UITextView {
         accessibilityHint = text.isEmpty ? placeholder : nil
     }
 
-    /// Не скидати прапорець фокуса в тій самій дії, що показує аркуш: `resignFirstResponder()` звідси під час
-    /// `updateUIView` підвішує застосунок. Спершу зняти фокус через UIKit — див. `AddSwitchView.cancel()` і BACKLOG.
+    /// Фокус знімається відкладено — див. `DeferredResign`.
     private func applyFocus() {
         guard window != nil else { return }
         if wantsFocus, !isFirstResponder {
             becomeFirstResponder()
         } else if !wantsFocus, isFirstResponder {
-            resignFirstResponder()
+            deferredResign.schedule(for: self) { [weak self] in self?.wantsFocus == false }
         }
     }
 }

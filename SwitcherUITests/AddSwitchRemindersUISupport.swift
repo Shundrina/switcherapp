@@ -34,7 +34,18 @@ extension XCUIApplication {
         XCTAssertTrue(addSwitchNameField.waitForExistence(timeout: uiTimeout), "Немає поля назви на екрані додавання", file: file, line: line)
         XCTAssertTrue(waitUntil { self.addSwitchSaveButton.exists && self.addSwitchSaveButton.isHittable },
                       "Екран додавання не показано повністю", file: file, line: line)
+        // Щойно відкрите вікно не прокручене: звідси `swipeDownAddSwitchSheet` знає, де верх вмісту.
+        var previous = CGRect.null
+        _ = waitUntil {
+            let frame = self.addSwitchCancelButton.frame
+            defer { previous = frame }
+            return frame == previous
+        }
+        Self.addSwitchCancelRestingMinY = addSwitchCancelButton.frame.minY
     }
+
+    /// Де «Скасувати» у щойно відкритому (не прокрученому) вікні «Новий перемикач» — запам'ятовує `openAddSwitchScreen`.
+    @MainActor static var addSwitchCancelRestingMinY: CGFloat?
 
     /// Вводить назву в поле «Назва» й ховає клавіатуру «Готово».
     @MainActor
@@ -60,13 +71,16 @@ extension XCUIApplication {
         XCTAssertTrue(element.waitForExistence(timeout: uiTimeout), "Немає елемента «\(element.identifier)» у вікні «Новий перемикач»",
                       file: file, line: line)
         let window = windows.element(boundBy: 0)
-        for _ in 0..<8 where !element.isHittable {
+        // Повільний жест униз прокручує менше (без інерції), тож спроб більше.
+        for _ in 0..<14 where !element.isHittable {
             let frame = window.frame
             let x = frame.minX + 8
             let upper = window.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: x, dy: frame.height * 0.35))
             let lower = window.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: x, dy: frame.height * 0.7))
             if element.frame.midY < frame.midY {
-                upper.press(forDuration: 0.05, thenDragTo: lower, withVelocity: .default, thenHoldForDuration: 0.05)
+                // Палець униз — повільно й з паузою: швидкий жест униз на прокрученому до верху вікні — це змах, що
+                // закриває вікно чи (зі змінами) показує панель «Не зберігати».
+                upper.press(forDuration: 0.05, thenDragTo: lower, withVelocity: .slow, thenHoldForDuration: 0.3)
             } else {
                 lower.press(forDuration: 0.05, thenDragTo: upper, withVelocity: .default, thenHoldForDuration: 0.05)
             }
@@ -131,29 +145,42 @@ extension XCUIApplication {
 
     // MARK: Панель «Скасувати»
 
-    /// Панель «Скасувати» з чернетками (`addSwitchDiscardPanel`).
+    /// Своя панель «Скасувати» (`ids.panel`).
     @MainActor
-    var addSwitchDiscardPanel: XCUIElement {
-        anyElement(AccessibilityID.addSwitchDiscardPanel)
+    func discardPanel(_ ids: DiscardPanelIDs) -> XCUIElement {
+        anyElement(ids.panel)
     }
 
     /// Текст панелі — усередині неї.
     @MainActor
-    var addSwitchDiscardMessage: XCUIElement {
-        addSwitchDiscardPanel.descendants(matching: .any).matching(identifier: AccessibilityID.addSwitchDiscardMessage).firstMatch
+    func discardMessage(_ ids: DiscardPanelIDs) -> XCUIElement {
+        discardPanel(ids).descendants(matching: .any).matching(identifier: ids.message).firstMatch
     }
 
     /// «Не зберігати» — усередині панелі.
     @MainActor
-    var addSwitchDiscardButton: XCUIElement {
-        addSwitchDiscardPanel.buttons[AccessibilityID.addSwitchDiscardButton]
+    func discardButton(_ ids: DiscardPanelIDs) -> XCUIElement {
+        discardPanel(ids).buttons[ids.discard]
     }
 
     /// «Продовжити редагування» — усередині панелі.
     @MainActor
-    var addSwitchKeepEditingButton: XCUIElement {
-        addSwitchDiscardPanel.buttons[AccessibilityID.addSwitchKeepEditingButton]
+    func keepEditingButton(_ ids: DiscardPanelIDs) -> XCUIElement {
+        discardPanel(ids).buttons[ids.keepEditing]
     }
+
+    /// Панель «Скасувати» з чернетками вікна «Новий перемикач» (`addSwitchDiscardPanel`).
+    @MainActor
+    var addSwitchDiscardPanel: XCUIElement { discardPanel(.addSwitch) }
+
+    @MainActor
+    var addSwitchDiscardMessage: XCUIElement { discardMessage(.addSwitch) }
+
+    @MainActor
+    var addSwitchDiscardButton: XCUIElement { discardButton(.addSwitch) }
+
+    @MainActor
+    var addSwitchKeepEditingButton: XCUIElement { keepEditingButton(.addSwitch) }
 
     /// Кнопки з написом «Скасувати», крім «Скасувати» в шапці вікна «Новий перемикач» (і крім кнопки «Скасувати»
     /// вікна правила): так виглядає зайва системна кнопка `confirmationDialog`.
@@ -174,16 +201,65 @@ extension XCUIApplication {
         start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .fast, thenHoldForDuration: 0)
     }
 
-    /// Свайп униз по верху аркуша «Новий перемикач» (по смужці-ручці), швидкий і на пів екрана — так закривають
-    /// аркуш пальцем.
+    /// Змах униз по вікну «Новий перемикач», швидкий (`.fast`) і на 60 % висоти екрана — так закривають аркуш пальцем.
+    /// Починається посередині рядка «Скасувати» / «Додати» (між кнопками), а не біля верху аркуша: змах за 6 pt від
+    /// верху (y ≈ 53 на «iPhone 17e») iOS іноді сприймала як системний жест від верхнього краю — відкривався Центр
+    /// сповіщень, застосунок ішов у фон (BACKLOG «Нестабільні екранні тести: змах аркуша відкриває Центр сповіщень»).
+    /// Поки шапка була всередині прокрутки, звідти змах закривав аркуш, лише коли вміст не прокручений, тож спершу вікно
+    /// прокручується до верху: «Скасувати» — там само, де одразу після `openAddSwitchScreen`. Із закріпленою шапкою
+    /// (рішення 2026-12-15) «Скасувати» не рухається — прокрутка нічого не робить, а змах по шапці тягне сам аркуш. Прокрутка — повільна, з паузою, по лівому полю: така аркуш
+    /// не закриває.
     @MainActor
-    func swipeDownAddSwitchSheet() {
+    func swipeDownAddSwitchSheet(file: StaticString = #filePath, line: UInt = #line) {
         let window = windows.element(boundBy: 0)
-        let top = addSwitchScrollView.frame.minY
-        let start = window.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: window.frame.midX, dy: top + 6))
-        let end = start.withOffset(CGVector(dx: 0, dy: window.frame.height * 0.6))
+        let cancel = addSwitchCancelButton
+        XCTAssertTrue(cancel.waitForExistence(timeout: uiTimeout), "Немає «Скасувати» у вікні «Новий перемикач»", file: file, line: line)
+        guard let restingMinY = Self.addSwitchCancelRestingMinY else {
+            XCTFail("Вікно «Новий перемикач» відкрито не через openAddSwitchScreen — невідомо, де верх вмісту", file: file, line: line)
+            return
+        }
+        let frame = window.frame
+        let upper = window.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: frame.minX + 8, dy: frame.height * 0.35))
+        let lower = window.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: frame.minX + 8, dy: frame.height * 0.7))
+        for _ in 0..<14 where cancel.frame.minY < restingMinY - 1 {
+            upper.press(forDuration: 0.05, thenDragTo: lower, withVelocity: .slow, thenHoldForDuration: 0.3)
+            var previous = CGRect.null
+            _ = waitUntil {
+                let current = cancel.frame
+                defer { previous = current }
+                return current == previous
+            }
+        }
+        XCTAssertEqual(cancel.frame.minY, restingMinY, accuracy: 1, "Вікно «Новий перемикач» не прокрутилося до верху перед змахом",
+                       file: file, line: line)
+        let start = window.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: frame.midX, dy: cancel.frame.midY))
+        let end = start.withOffset(CGVector(dx: 0, dy: frame.height * 0.6))
         start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .fast, thenHoldForDuration: 0)
     }
+}
+
+/// Ідентифікатори своєї панелі «Не зберігати» (`DiscardChangesPanel`): у вікні «Новий перемикач» і у вікні правила.
+/// Панель та сама — текст, «Продовжити редагування» першою, «Не зберігати» червоним, — лише ідентифікатори свої,
+/// щоб тест відрізняв панель правила від панелі «Новий перемикач» під нею.
+struct DiscardPanelIDs {
+    let panel: String
+    let message: String
+    let discard: String
+    let keepEditing: String
+    /// Елемент вікна, поверх якого панель (вікно не має закритися, поки панель відкрита), і назва вікна для повідомлень.
+    let window: String
+    let windowName: String
+
+    static let addSwitch = DiscardPanelIDs(
+        panel: AccessibilityID.addSwitchDiscardPanel, message: AccessibilityID.addSwitchDiscardMessage,
+        discard: AccessibilityID.addSwitchDiscardButton, keepEditing: AccessibilityID.addSwitchKeepEditingButton,
+        window: AccessibilityID.addSwitchNameField, windowName: "«Новий перемикач»"
+    )
+    static let reminder = DiscardPanelIDs(
+        panel: AccessibilityID.reminderDiscardPanel, message: AccessibilityID.reminderDiscardMessage,
+        discard: AccessibilityID.reminderDiscardButton, keepEditing: AccessibilityID.reminderKeepEditingButton,
+        window: AccessibilityID.reminderEditorSaveButton, windowName: "правила"
+    )
 }
 
 /// Кнопки панелі «Скасувати» стоять одна під одною: їхні рамки не перетинаються по висоті (у рядок — стоять поруч
@@ -194,28 +270,36 @@ func discardPanelButtonsAreStacked(_ a: CGRect, _ b: CGRect) -> Bool {
 
 extension XCTestCase {
     /// Панель «Скасувати» з чернетками: своя панель `addSwitchDiscardPanel` з текстом «Перемикач і <reminderWord>
-    /// не збережуться.», кнопками «Не зберігати» і «Продовжити редагування» (обидві всередині панелі, повністю на
-    /// екрані й доступні для натискання); системного меню немає (ні аркуша дій, ні вікна, ні зайвої кнопки
-    /// «Скасувати»); вікно «Новий перемикач» під панеллю не закрилося. Першою йде головна «Продовжити редагування»:
-    /// якщо кнопки стоять одна під одною — вона вище, якщо в рядок — ліворуч.
+    /// не збережуться.» (див. `expectDiscardPanel(_:message:in:)`).
     @MainActor
     func expectDiscardPanel(reminderWord: String, in app: XCUIApplication,
                             file: StaticString = #filePath, line: UInt = #line) {
-        let panel = app.addSwitchDiscardPanel
+        expectDiscardPanel(.addSwitch, message: "Перемикач і \(reminderWord) не збережуться.", in: app, file: file, line: line)
+    }
+
+    /// Своя панель «Не зберігати» `ids.panel` (після «Скасувати» чи змаху вниз) з текстом `message`, кнопками «Не зберігати»
+    /// і «Продовжити редагування» (обидві всередині панелі, повністю на екрані й доступні для натискання); системного
+    /// меню немає (ні аркуша дій, ні вікна, ні зайвої кнопки «Скасувати»); вікно під панеллю не закрилося — є елемент
+    /// `window` або, якщо його не задано, `ids.window` (на екрані «Повтори» головного вікна правила з «Зберегти» в
+    /// дереві немає, тож ознака там — сам екран «Повтори»). Першою йде головна «Продовжити редагування»: якщо кнопки стоять одна під одною — вона вище, якщо в
+    /// рядок — ліворуч.
+    @MainActor
+    func expectDiscardPanel(_ ids: DiscardPanelIDs, message expectedMessage: String, in app: XCUIApplication,
+                            window: XCUIElement? = nil, file: StaticString = #filePath, line: UInt = #line) {
+        let panel = app.discardPanel(ids)
         XCTAssertTrue(panel.waitForExistence(timeout: uiTimeout),
-                      "«Скасувати» з чернеткою не показало свою панель «\(AccessibilityID.addSwitchDiscardPanel)»", file: file, line: line)
+                      "Поверх вікна \(ids.windowName) немає своєї панелі «\(ids.panel)»", file: file, line: line)
         settle(panel, file: file, line: line)
 
-        let message = app.addSwitchDiscardMessage
+        let message = app.discardMessage(ids)
         XCTAssertTrue(message.waitForExistence(timeout: uiTimeout),
-                      "У панелі немає тексту «\(AccessibilityID.addSwitchDiscardMessage)»", file: file, line: line)
-        XCTAssertEqual(plainText(message.label), "Перемикач і \(reminderWord) не збережуться.", file: file, line: line)
+                      "У панелі немає тексту «\(ids.message)»", file: file, line: line)
+        XCTAssertEqual(plainText(message.label), expectedMessage, file: file, line: line)
 
-        let discard = app.addSwitchDiscardButton
-        let keep = app.addSwitchKeepEditingButton
-        XCTAssertTrue(discard.exists, "У панелі немає «Не зберігати» (\(AccessibilityID.addSwitchDiscardButton))", file: file, line: line)
-        XCTAssertTrue(keep.exists, "У панелі немає «Продовжити редагування» (\(AccessibilityID.addSwitchKeepEditingButton))",
-                      file: file, line: line)
+        let discard = app.discardButton(ids)
+        let keep = app.keepEditingButton(ids)
+        XCTAssertTrue(discard.exists, "У панелі немає «Не зберігати» (\(ids.discard))", file: file, line: line)
+        XCTAssertTrue(keep.exists, "У панелі немає «Продовжити редагування» (\(ids.keepEditing))", file: file, line: line)
         XCTAssertEqual(plainText(discard.label), "Не зберігати", file: file, line: line)
         XCTAssertEqual(plainText(keep.label), "Продовжити редагування", file: file, line: line)
 
@@ -245,7 +329,7 @@ extension XCTestCase {
         XCTAssertEqual(app.extraCancelButtons.count, 0,
                        "Зайва кнопка «Скасувати» (системне меню): \(app.extraCancelButtons.allElementsBoundByIndex.map(\.identifier))",
                        file: file, line: line)
-        XCTAssertTrue(app.addSwitchNameField.exists, "Вікно «Новий перемикач» закрилося, не дочекавшись відповіді в панелі",
+        XCTAssertTrue((window ?? app.anyElement(ids.window)).exists, "Вікно \(ids.windowName) закрилося, не дочекавшись відповіді в панелі",
                       file: file, line: line)
     }
 }

@@ -38,6 +38,7 @@ struct ReminderEditorView: View {
     @State private var repeatIntervalText: String
     @State private var isRepeatIntervalFocused = false
     @State private var isShowingRepeats = false
+    @State private var isConfirmingDiscard = false
     /// Ширина полів чисел росте з розміром шрифту, щоб три цифри не обрізалися.
     @ScaledMetric(relativeTo: .title3) private var amountFieldWidth: CGFloat = 76
     @ScaledMetric(relativeTo: .title3) private var amountFieldHeight: CGFloat = 52
@@ -108,6 +109,11 @@ struct ReminderEditorView: View {
         }
     }
 
+    /// Незбережені зміни: чернетка вже не та, з якої почало вікно.
+    private var hasChanges: Bool {
+        draft != initialDraft
+    }
+
     /// Новий перемикач — вимкнений.
     private var isOn: Bool {
         switch source {
@@ -117,7 +123,7 @@ struct ReminderEditorView: View {
     }
 
     var body: some View {
-        // Головне вікно — зі своєю шапкою замість панелі навігації, як інші аркуші; «Скасувати» / «Зберегти»
+        // Головне вікно — зі своєю закріпленою шапкою замість панелі навігації, як інші аркуші; «Скасувати» / «Зберегти»
         // лише тут, а чернетка спільна, тож повернення з «Повторів» нічого не губить. «Повтори» — із системною
         // панеллю: кнопка «назад» і свайп назад — системні.
         NavigationStack {
@@ -134,7 +140,15 @@ struct ReminderEditorView: View {
         .tint(Theme.ink)
         .presentationBackground(Theme.background)
         .presentationDragIndicator(.visible)
-        .tracksUnsavedChanges(draft != initialDraft)
+        .tracksUnsavedChanges(hasChanges)
+        // Змінене правило не губиться від випадкового змаху вниз: аркуш лишається, а змах, як і «Скасувати», показує
+        // панель — і з головного вікна, і з «Повторів».
+        .blocksSwipeDismiss(hasChanges, onAttempt: askToDiscard)
+        .sheet(isPresented: $isConfirmingDiscard) {
+            DiscardChangesPanel(message: ReminderRuleDraft.discardMessage(isNew: isNew), idPrefix: "reminder") {
+                dismiss()
+            }
+        }
         .onChange(of: amountText) { _, text in
             draft.amount = Int(text) ?? 0
         }
@@ -149,14 +163,6 @@ struct ReminderEditorView: View {
     private var mainScreen: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
-                SheetHeader(
-                    confirmTitle: "Зберегти",
-                    isConfirmEnabled: draft.canSave,
-                    cancelIdentifier: "reminderEditorCancelButton",
-                    confirmIdentifier: "reminderEditorSaveButton",
-                    onCancel: { dismiss() },
-                    onConfirm: save
-                )
                 // Жирне «нагадування» на найбільших розмірах шрифту ширше за екран — заголовок
                 // росте лише до розміру, на якому слово ще влазить.
                 Text(isNew ? "Нове нагадування" : "Нагадування")
@@ -222,9 +228,18 @@ struct ReminderEditorView: View {
                     .accessibilityIdentifier("reminderDeleteButton")
                 }
             }
-            .padding(16)
+            .padding([.horizontal, .bottom], 16)
+            .padding(.top, 12)
         }
         .scrollDismissesKeyboard(.immediately)
+        .pinnedSheetHeader(SheetHeader(
+            confirmTitle: "Зберегти",
+            isConfirmEnabled: draft.canSave,
+            cancelIdentifier: "reminderEditorCancelButton",
+            confirmIdentifier: "reminderEditorSaveButton",
+            onCancel: cancel,
+            onConfirm: save
+        ))
         .background(Theme.background)
     }
 
@@ -603,6 +618,25 @@ struct ReminderEditorView: View {
             // Дозвіл питають при збереженні першої чернетки, як і першого правила; планувати ще нічого.
             Task { await reminders?.requestPermissionIfNeeded() }
         }
+    }
+
+    /// Зі змінами — панель «Не зберігати» / «Продовжити редагування», без змін — закриває одразу.
+    private func cancel() {
+        if hasChanges {
+            askToDiscard()
+        } else {
+            dismiss()
+        }
+    }
+
+    /// Панель «Не зберігати» — на «Скасувати» і на змах униз. Поки видно панель, поля чисел без фокуса: інакше
+    /// клавіатура закриває її кнопки. Поля «Повторів» — теж: змах униз буває й на екрані «Повтори». Після
+    /// «Продовжити редагування» UIKit сам повертає клавіатуру в те саме поле.
+    private func askToDiscard() {
+        isAmountFocused = false
+        isRepeatCountFocused = false
+        isRepeatIntervalFocused = false
+        isConfirmingDiscard = true
     }
 
     /// Без підтвердження: правило легко додати знову.

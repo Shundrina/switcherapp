@@ -21,13 +21,14 @@ import UserNotifications
 //
 //         /// Незбережені зміни (`tracksUnsavedChanges`): назва, примітка, значок, колір — як було, плюс чернетки.
 //         var hasChanges: Bool { get }
-//         /// «Скасувати» перепитує (меню знизу), а свайп униз вимкнено (`interactiveDismissDisabled`) — лише коли
-//         /// є чернетки (варіант 4Б); назву й колір набрати знову легко.
+//         /// «Скасувати» і змах униз перепитують панеллю, коли є назва, примітка чи чернетки (рішення 2026-12-14;
+//         /// спершу — лише чернетки, варіант 4Б); колір і значок вибрати знову легко.
 //         var confirmsCancel: Bool { get }
-//         /// «Перемикач і N нагадування/нагадувань не збережуться.» — текст панелі «Скасувати».
+//         /// «Перемикач і N нагадування/нагадувань не збережуться.» — текст панелі «Скасувати»; без чернеток —
+//         /// «Перемикач не збережеться.».
 //         static func discardMessage(reminderCount: Int) -> String
-//         static let discardButtonTitle: String       // «Не зберігати» (червона)
-//         static let keepEditingButtonTitle: String   // «Продовжити редагування»
+//         // Підписи кнопок панелі — у `DiscardChangesText` (`Components/DiscardChangesPanel.swift`):
+//         // `discardButton` — «Не зберігати» (червона), `keepEditingButton` — «Продовжити редагування».
 //
 //         /// «Зберегти» у вікні правила, відкритому з вікна «Новий перемикач» (винесено з `AddSwitchView.saveDraft`):
 //         /// `.new` — чернетка додається в кінець, `.existing(i)` — замінює i-ту на тому самому місці (індекс поза
@@ -321,22 +322,38 @@ struct NewSwitchFormCancelTests {
         #expect(form.hasChanges)
     }
 
-    /// Перепитує лише за наявних чернеток: назву, примітку, колір і значок набрати знову легко.
-    @Test func confirmsCancelOnlyWithDrafts() {
+    /// Перепитує (панель «Не зберігати» на «Скасувати» й на змах униз) лише коли є що втратити: назва, примітка чи
+    /// чернетки нагадувань (рішення 2026-12-14; раніше — лише чернетки). Колір і значок — ні: їх вибрати знову легко.
+    @Test func confirmsCancelWithNameNoteOrDrafts() {
         var form = NewSwitchForm()
         #expect(form.confirmsCancel == false)
 
-        form.name = "Газ горить"
-        form.note = "На кухні"
         form.icon = SwitchIcon(rawValue: "flame")!
         form.tone = .coral
         #expect(form.confirmsCancel == false)
 
-        form.reminders = [ReminderRuleDraft()]
-        #expect(form.confirmsCancel)
+        var named = NewSwitchForm()
+        named.name = "Газ горить"
+        #expect(named.confirmsCancel)
+        named.name = ""
+        #expect(named.confirmsCancel == false)
 
-        form.reminders = []
-        #expect(form.confirmsCancel == false)
+        var noted = NewSwitchForm()
+        noted.note = "На кухні"
+        #expect(noted.confirmsCancel)
+        noted.note = ""
+        #expect(noted.confirmsCancel == false)
+
+        var drafted = NewSwitchForm()
+        drafted.reminders = [ReminderRuleDraft()]
+        #expect(drafted.confirmsCancel)
+        drafted.reminders = []
+        #expect(drafted.confirmsCancel == false)
+    }
+
+    /// Без чернеток (є лише назва чи примітка) — «Перемикач не збережеться.».
+    @Test func discardMessageWithoutReminders() {
+        #expect(NewSwitchForm.discardMessage(reminderCount: 0) == "Перемикач не збережеться.")
     }
 
     /// Множина — за правилами української: 1, 21 — «нагадування»; 2–4, 22–24 — «нагадування»; 5–20, 25… і 11–14 —
@@ -363,8 +380,8 @@ struct NewSwitchFormCancelTests {
 
     /// Друга кнопка — не «Скасувати»: людина щойно натиснула «Скасувати».
     @Test func discardButtonTitles() {
-        #expect(NewSwitchForm.discardButtonTitle == "Не зберігати")
-        #expect(NewSwitchForm.keepEditingButtonTitle == "Продовжити редагування")
+        #expect(DiscardChangesText.discardButton == "Не зберігати")
+        #expect(DiscardChangesText.keepEditingButton == "Продовжити редагування")
     }
 }
 

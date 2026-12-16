@@ -34,8 +34,10 @@ struct ReminderAmountField: UIViewRepresentable {
         if field.text != text {
             field.text = text
         }
+        // Відкладено — див. `DeferredResign`; поточний прапорець — у `parent` координатора.
         if !isFocused, field.isFirstResponder {
-            field.resignFirstResponder()
+            let coordinator = context.coordinator
+            coordinator.deferredResign.schedule(for: field) { !coordinator.parent.isFocused }
         }
     }
 
@@ -45,6 +47,7 @@ struct ReminderAmountField: UIViewRepresentable {
 
     final class Coordinator: NSObject, UITextFieldDelegate {
         var parent: ReminderAmountField
+        let deferredResign = DeferredResign()
 
         init(parent: ReminderAmountField) {
             self.parent = parent

@@ -1,13 +1,22 @@
 import SwiftUI
 
-/// «Скасувати» у вікні «Новий перемикач», коли є нагадування-чернетки: невеликий аркуш знизу поверх вікна.
-/// Своя панель, а не `confirmationDialog`: на iOS 26 системне меню спливало посеред екрана, рвало слова, а на
-/// найвужчому iPhone з найбільшим шрифтом обрізало «Продовжити редагування». Головна кнопка — «Продовжити
+/// Підписи кнопок панелі «Скасувати». Окремо від панелі (вона на головному акторі), щоб їх могли брати й моделі.
+nonisolated enum DiscardChangesText {
+    static let discardButton = "Не зберігати"
+    /// Не «Скасувати»: людина щойно натиснула «Скасувати».
+    static let keepEditingButton = "Продовжити редагування"
+}
+
+/// «Скасувати» чи змах униз з незбереженими змінами — у вікні «Новий перемикач» і у вікні правила: невеликий аркуш
+/// знизу поверх вікна. Своя панель, а не `confirmationDialog`: на iOS 26 системне меню спливало посеред екрана, рвало
+/// слова, а на найвужчому iPhone з найбільшим шрифтом обрізало «Продовжити редагування». Головна кнопка — «Продовжити
 /// редагування», пігулка `ink`, як у карток-підказок; «Не зберігати» — червоний текст без заливки, як «Видалити
 /// перемикач». Свайп униз — як «Продовжити редагування».
-struct AddSwitchDiscardPanel: View {
-    let reminderCount: Int
-    /// «Не зберігати»: закриває вікно «Новий перемикач» разом із панеллю.
+struct DiscardChangesPanel: View {
+    let message: String
+    /// Початок ідентифікаторів: `<idPrefix>DiscardPanel`, `…DiscardMessage`, `…DiscardButton`, `…KeepEditingButton`.
+    let idPrefix: String
+    /// «Не зберігати»: закриває вікно під панеллю разом із нею.
     let onDiscard: () -> Void
     @Environment(\.dismiss) private var dismiss
     /// Аркуш — за висотою вмісту. Якщо вміст вищий за екран (великий шрифт), аркуш найвищий і прокручується.
@@ -19,12 +28,12 @@ struct AddSwitchDiscardPanel: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                Text(NewSwitchForm.discardMessage(reminderCount: reminderCount))
+                Text(message)
                     .font(.body)
                     .wrapsWholeWords()
                     .foregroundStyle(Theme.ink)
                     .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityIdentifier("addSwitchDiscardMessage")
+                    .accessibilityIdentifier("\(idPrefix)DiscardMessage")
                 // Якщо кнопки разом в один рядок не влазять, кожна стає на власний рядок.
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: 4) {
@@ -41,7 +50,7 @@ struct AddSwitchDiscardPanel: View {
             .padding(.bottom, max(12, 20 - bottomSafeArea))
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityElement(children: .contain)
-            .accessibilityIdentifier("addSwitchDiscardPanel")
+            .accessibilityIdentifier("\(idPrefix)DiscardPanel")
             .onGeometryChange(for: CGFloat.self) { proxy in
                 proxy.size.height
             } action: { height in
@@ -69,12 +78,12 @@ struct AddSwitchDiscardPanel: View {
         Button {
             dismiss()
         } label: {
-            CardPillLabel(title: NewSwitchForm.keepEditingButtonTitle)
+            CardPillLabel(title: DiscardChangesText.keepEditingButton)
         }
         .buttonStyle(.plain)
-        .accessibilityIdentifier("addSwitchKeepEditingButton")
+        .accessibilityIdentifier("\(idPrefix)KeepEditingButton")
         Button(action: onDiscard) {
-            Text(NewSwitchForm.discardButtonTitle)
+            Text(DiscardChangesText.discardButton)
                 .font(.subheadline.weight(.semibold))
                 .wrapsWholeWords()
                 .foregroundStyle(Theme.warning)
@@ -84,6 +93,6 @@ struct AddSwitchDiscardPanel: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityIdentifier("addSwitchDiscardButton")
+        .accessibilityIdentifier("\(idPrefix)DiscardButton")
     }
 }

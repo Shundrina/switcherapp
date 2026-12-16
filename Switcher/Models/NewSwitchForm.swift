@@ -3,10 +3,6 @@ import SwiftData
 
 /// Вікно «Новий перемикач»: усе введене — лише в пам'яті, доки не натиснуть «Додати».
 nonisolated struct NewSwitchForm: Equatable {
-    static let discardButtonTitle = "Не зберігати"
-    /// Не «Скасувати»: людина щойно натиснула «Скасувати».
-    static let keepEditingButtonTitle = "Продовжити редагування"
-
     private static let initialIcon = SwitchIcon.check
     private static let initialTone = SwitchTone.amber
 
@@ -22,9 +18,10 @@ nonisolated struct NewSwitchForm: Equatable {
         !name.isEmpty || !note.isEmpty || icon != Self.initialIcon || tone != Self.initialTone || !reminders.isEmpty
     }
 
-    /// «Скасувати» перепитує, а свайп униз вимкнено, лише коли є чернетки: назву й колір набрати знову легко.
+    /// «Скасувати» і змах униз перепитують панеллю, коли є що втратити: назва, примітка чи чернетки нагадувань. Назва
+    /// чи примітка з самих пробілів — не зміна (так їх і не збережуть); колір і значок вибрати знову легко.
     var confirmsCancel: Bool {
-        !reminders.isEmpty
+        !savedName.isEmpty || !SwitchNote.forSaving(note).isEmpty || !reminders.isEmpty
     }
 
     var savedName: String {
@@ -32,6 +29,7 @@ nonisolated struct NewSwitchForm: Equatable {
     }
 
     static func discardMessage(reminderCount: Int) -> String {
+        guard reminderCount > 0 else { return "Перемикач не збережеться." }
         let word = ReminderFormatting.plural(reminderCount, one: "нагадування", few: "нагадування", many: "нагадувань")
         return "Перемикач і \(reminderCount) \(word) не збережуться."
     }
