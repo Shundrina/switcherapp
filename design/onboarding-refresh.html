@@ -1,0 +1,431 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Switcher — оновлений онбординг: А і Б з кольором</title>
+<!--
+  Самодостатній макет: без зовнішніх файлів. Кольори — з Switcher/Theme.swift і SwitchTone
+  (Switcher/Models/SwitchAppearance.swift): tone — колір перемикача, deep — його темний відтінок,
+  pastel — блідий кружечок (світла тема). Нове лише --tint: тло сторінки в темній темі — pastel темної теми,
+  змішаний навпіл з Theme.background (#0F1114), щоб колір не кричав.
+  Значки — грубі SVG-наближення SF Symbols (гліфи SF Symbols поширювати не можна).
+  Темна тема: кожен ряд телефонів скриптом унизу копіюється з data-theme="dark".
+  Великий шрифт показано приблизно (розміри з таблиці Dynamic Type), без справжнього переносу SwiftUI.
+-->
+<style>
+* { box-sizing: border-box; }
+body { margin: 0; background: #DADDE2; color: #16181D;
+  font: 15px/1.45 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased; }
+main { max-width: 1680px; margin: 0 auto; padding: 28px 24px 96px; }
+h1 { font-size: 34px; line-height: 1.15; margin: 0 0 10px; }
+h2 { font-size: 28px; margin: 64px 0 6px; padding-top: 22px; border-top: 2px solid #B9BEC7; }
+h3 { font-size: 19px; margin: 30px 0 6px; }
+h4 { font-size: 15px; margin: 18px 0 8px; color: #5B616E; font-weight: 600; }
+p.lead { max-width: 1000px; }
+code { font: 13px/1.3 ui-monospace, "SF Mono", Menlo, monospace; background: #ffffff99; padding: 1px 5px; border-radius: 5px; }
+.muted { color: #5B616E; }
+.toolbar { position: sticky; top: 0; z-index: 10; display: flex; gap: 8px; flex-wrap: wrap; padding: 10px 0;
+  background: #DADDE2EE; backdrop-filter: blur(6px); }
+.toolbar a { font-size: 14px; font-weight: 600; padding: 8px 14px; border-radius: 999px; background: #fff;
+  color: #16181D; text-decoration: none; }
+.pc { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; max-width: 1100px; }
+.pc div { background: #fff; border-radius: 16px; padding: 12px 16px; }
+.pc b { display: block; margin-bottom: 4px; }
+.pc ul { margin: 0; padding-left: 18px; }
+
+/* Телефони */
+.row { display: flex; flex-wrap: wrap; gap: 20px 24px; align-items: flex-start; }
+figure.ph { margin: 0; }
+figure.ph figcaption { text-align: center; font-size: 13px; color: #5B616E; margin-top: 6px; max-width: 260px; }
+.phone { zoom: .58; width: 414px; height: 868px; padding: 12px; border-radius: 60px; background: #0B0C0E;
+  box-shadow: 0 12px 34px rgba(0,0,0,.28), inset 0 0 0 2px #2B2E33; }
+.phone.se { width: 399px; height: 691px; border-radius: 36px; }
+.screen { width: 390px; height: 844px; border-radius: 48px; overflow: hidden; position: relative;
+  background: var(--bg); color: var(--ink); display: flex; flex-direction: column; }
+.se .screen { width: 375px; height: 667px; border-radius: 26px; overflow-y: auto; scrollbar-width: none; }
+.se .screen::-webkit-scrollbar { display: none; }
+
+.phone { --bg:#F1F2F4; --surface:#FFFFFF; --ink:#16181D; --muted:#5B616E; --line:#E3E5E9; --track:#8A909C;
+  --nfill:#FFFFFF; --nborder:#E3E5E9; }
+.phone[data-theme=dark] { --bg:#0F1114; --surface:#1B1E24; --ink:#F4F5F7; --muted:#A3A9B5; --line:#2A2E36;
+  --track:#6B7280; --nfill:#2C3038; --nborder:#4A505C; }
+/* Нинішній онбординг: власна фіолетова палітра OnboardingPalette */
+.phone.old { --bg:#F6F4FC; --surface:#FFFFFF; --ink:#17132B; --muted:#5A5674; --line:#CFCBE2; }
+.phone.old[data-theme=dark] { --bg:#131026; --surface:#1E1A38; --ink:#F4F1FF; --muted:#A9A4C8; --line:#342E55; }
+
+/* Кольори перемикачів. tint — тло сторінки/ілюстрації в темній темі (pastel темної теми навпіл з #0F1114) */
+.t-amber { --tone:#FFC83D; --deep:#8A5B00; --pastel:#FFF1C9; --pastelD:#49402A; --tint:#2C281F; }
+.t-coral { --tone:#FF8F70; --deep:#A8381A; --pastel:#FFE3DA; --pastelD:#493533; --tint:#2C2323; }
+.t-mint  { --tone:#5FD9A0; --deep:#1E7A50; --pastel:#D7F6E7; --pastelD:#29433D; --tint:#1C2A28; }
+.t-sky   { --tone:#6FB6FF; --deep:#1D5FA8; --pastel:#DCEDFF; --pastelD:#2C3C50; --tint:#1E2632; }
+.t-lilac { --tone:#B9A2FF; --deep:#5B3FB8; --pastel:#EEE8FF; --pastelD:#3B3850; --tint:#252432; }
+
+/* Кольорові прийоми */
+.soft { background: var(--pastel); }
+.phone[data-theme=dark] .soft { background: var(--tint); --surface:#2C3038; }  /* картки на тонованому — світліші за тло */
+.acc { color: var(--deep); }
+.phone[data-theme=dark] .acc { color: var(--tone); }
+.pill.tpill { background: var(--tone); color: #16181D; }
+.dots.tdots i.cur { background: var(--deep); }
+.phone[data-theme=dark] .dots.tdots i.cur { background: var(--tone); }
+.bubf { background: var(--tone) !important; color: #16181D !important; }
+
+.sb { height: 54px; flex: none; display: flex; justify-content: space-between; align-items: center;
+  padding: 6px 34px 0 44px; font-weight: 600; font-size: 17px; }
+.se .sb { height: 20px; padding: 2px 12px 0; font-size: 12px; }
+.sb i { display: inline-block; width: 26px; height: 12px; border-radius: 4px; background: currentColor; opacity: .9; }
+
+svg.ic { width: 1em; height: 1em; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round;
+  stroke-linejoin: round; flex: none; }
+.bub { border-radius: 50%; display: grid; place-items: center; flex: none; background: var(--pastel); color: var(--deep); }
+.phone[data-theme=dark] .bub { background: var(--pastelD); color: var(--tone); }
+.card.on .bub, .phone[data-theme=dark] .card.on .bub { background: rgba(255,255,255,.55); color: var(--deep); }
+
+.card { display: flex; align-items: center; gap: 14px; padding: 16px; border-radius: 24px; background: var(--surface); }
+.card.sm { padding: 12px 14px; border-radius: 20px; }
+.card.on { background: var(--tone); color: #16181D; }
+.card .tx { flex: 1; min-width: 0; }
+.nm { font-size: 17px; font-weight: 600; line-height: 22px; }
+.st { font-size: 13px; font-weight: 500; color: var(--muted); margin-top: 3px; }
+.card.on .st { color: rgba(22,24,29,.8); }
+.lamp { width: 52px; height: 32px; border-radius: 999px; background: var(--track); display: flex; align-items: center;
+  padding: 3px; flex: none; }
+.lamp > div { width: 26px; height: 26px; border-radius: 50%; background: #fff; }
+.lamp.on { background: #16181D; justify-content: flex-end; }
+.caps { font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: .5px; color: var(--muted); }
+.panel { background: var(--surface); border-radius: 24px; padding: 14px 16px; }
+.hrow { display: flex; justify-content: space-between; font-size: 15px; padding: 7px 0; border-bottom: 1px solid var(--line); }
+.hrow:last-child { border-bottom: 0; }
+.hrow span:last-child { color: var(--muted); font-variant-numeric: tabular-nums; }
+
+/* Каркас сторінки варіанта А */
+.top { height: 44px; flex: none; display: flex; justify-content: flex-end; align-items: center; padding: 0 22px;
+  font-size: 15px; font-weight: 600; color: var(--muted); }
+.art { flex: 1; min-height: 0; margin: 6px 20px 0; border-radius: 28px;
+  display: flex; flex-direction: column; justify-content: center; gap: 10px; padding: 18px; overflow: hidden; }
+.art.bare { padding: 18px 0; }
+.txt { padding: 22px 22px 0; flex: none; }
+.txt h1 { font-size: 22px; line-height: 28px; font-weight: 700; margin: 0 0 8px; }
+.txt p { font-size: 17px; line-height: 22px; color: var(--muted); margin: 0; }
+.txt p.foot { display: flex; gap: 10px; align-items: flex-start; margin-top: 14px; font-size: 13px; line-height: 18px; }
+.foot svg { font-size: 18px; color: var(--muted); }
+.bottom { flex: none; padding: 18px 20px 30px; display: flex; flex-direction: column; align-items: center; gap: 16px; }
+.dots { display: flex; gap: 8px; }
+.dots i { width: 7px; height: 7px; border-radius: 50%; background: var(--line); }
+.phone[data-theme=dark] .soft .dots i { background: #4A505C; }
+.dots i.cur { background: var(--ink); }
+.pill { width: 100%; min-height: 52px; border-radius: 26px; background: var(--ink); color: var(--bg);
+  font-size: 17px; font-weight: 600; display: grid; place-items: center; text-align: center; padding: 0 20px; }
+
+/* Мініатюра сповіщення (як у NotificationActionsHintCard) */
+.nt { background: var(--nfill); border: 1px solid var(--nborder); border-radius: 18px; padding: 10px 12px;
+  display: flex; gap: 10px; align-items: center; box-shadow: 0 1px 3px rgba(0,0,0,.12); position: relative; }
+.appi { width: 30px; height: 30px; border-radius: 8px; background: #16181D; display: grid; place-items: center; flex: none; }
+.appi i { width: 18px; height: 10px; border-radius: 5px; background: #FFC83D; }
+.nt b { display: block; font-size: 14px; }
+.nt span { font-size: 14px; }
+.finger { position: absolute; right: 30px; top: 50%; width: 38px; height: 38px; margin-top: -19px; border-radius: 50%;
+  border: 2.5px solid var(--ink); opacity: .55; }
+.acts { margin-left: 40px; background: var(--nfill); border: 1px solid var(--nborder); border-radius: 14px;
+  box-shadow: 0 1px 3px rgba(0,0,0,.12); font-size: 15px; font-weight: 600; width: 220px; }
+.acts div { padding: 10px 14px; }
+.acts div + div { border-top: 1px solid var(--nborder); }
+.acts .first { color: var(--deep); }
+.phone[data-theme=dark] .acts .first { color: var(--tone); }
+
+/* Рядки нагадувань */
+.rrow { display: flex; gap: 10px; align-items: flex-start; padding: 8px 0; }
+.rrow + .rrow { border-top: 1px solid var(--line); }
+.rrow .rt { font-size: 15px; line-height: 20px; }
+.rrow .rn { font-size: 13px; color: var(--muted); font-weight: 600; }
+
+/* Варіант Б */
+.wel { flex: 1; overflow: hidden; padding: 30px 28px 0; }
+.wel h1 { font-size: 34px; line-height: 41px; font-weight: 700; margin: 0 0 26px; }
+.hero { margin: 4px 20px 0; border-radius: 28px; padding: 16px; display: flex; flex-direction: column; gap: 8px; flex: none; }
+.hero + .wel { padding-top: 18px; }
+.hero + .wel h1 { margin-bottom: 20px; }
+.feat { display: flex; gap: 16px; margin-bottom: 20px; }
+.feat .bub { width: 44px; height: 44px; font-size: 22px; }
+.feat b { display: block; font-size: 17px; line-height: 22px; }
+.feat span { display: block; font-size: 15px; line-height: 20px; color: var(--muted); margin-top: 2px; }
+.wfoot { flex: none; padding: 0 28px; font-size: 13px; line-height: 18px; color: var(--muted); display: flex; gap: 10px; }
+.wfoot svg { font-size: 18px; }
+
+/* Нинішній */
+.old .art { background: #FFC629; position: relative; display: block; }
+.old .chip { position: absolute; background: var(--surface); color: var(--ink); font-size: 13px; font-weight: 700;
+  padding: 8px 14px; border-radius: 999px; box-shadow: 0 8px 18px rgba(23,19,43,.18); }
+.old .big { position: absolute; left: 50%; top: 50%; width: 196px; height: 104px; margin: -52px 0 0 -98px; border-radius: 52px;
+  background: #17132B; box-shadow: 0 18px 30px rgba(23,19,43,.25); }
+.old .big i { position: absolute; right: 8px; top: 8px; width: 88px; height: 88px; border-radius: 50%; background: #fff; }
+.old .spark { position: absolute; font-size: 30px; color: #17132B; }
+.old .txt h1 { font-size: 28px; line-height: 34px; font-weight: 900; font-stretch: 125%; letter-spacing: .4px; }
+.old .bottom { flex-direction: row; justify-content: space-between; }
+.old .dots i.cur { width: 30px; border-radius: 4px; }
+.old .arrow { width: 60px; height: 60px; border-radius: 50%; background: var(--ink); color: var(--bg); display: grid;
+  place-items: center; font-size: 24px; font-weight: 700; }
+
+/* Великий шрифт (приблизно: заголовок сторінки — title2 на accessibility3, решта — на accessibility4) */
+.ax .top { font-size: 30px; height: 64px; }
+.ax .txt { padding-left: 20px; padding-right: 20px; }
+.ax .txt h1 { font-size: 44px; line-height: 52px; }
+.ax .txt p { font-size: 47px; line-height: 56px; }
+.ax .txt p.foot { font-size: 40px; line-height: 48px; }
+.ax .pill { font-size: 40px; min-height: 80px; border-radius: 40px; }
+.ax .bottom { position: sticky; bottom: 0; background: inherit; padding-bottom: 16px; }
+.ax .screen > .bottom { background: var(--bg); }
+.ax .screen.soft > .bottom { background: var(--pastel); }
+.phone[data-theme=dark].ax .screen.soft > .bottom { background: var(--tint); }
+.ax .wel { overflow: visible; padding: 20px 20px 0; }
+.ax .wel h1 { font-size: 50px; line-height: 58px; }
+.ax .feat b { font-size: 47px; line-height: 56px; }
+.ax .feat span { font-size: 42px; line-height: 50px; }
+.ax .wfoot { padding: 0 20px; font-size: 38px; line-height: 46px; }
+.ax h1, .ax p, .ax b, .ax span { hyphens: none; overflow-wrap: normal; word-break: keep-all; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></symbol>
+  <symbol id="i-flame" viewBox="0 0 24 24"><path d="M12 3c1.2 3.2 5 5.6 5 10.2a5 5 0 0 1-10 0c0-2.4 1.3-4 2.4-5 .3 1.6 1 2.6 2 3.1.6-3.1-.6-5.4.6-8.3z"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><path d="M4.2 13A8 8 0 1 0 6.3 6.3"/><path d="M5 3.5V7h3.5"/><path d="M12 8v4.2l3 1.8"/></symbol>
+  <symbol id="i-hand" viewBox="0 0 24 24"><path d="M9.5 13.5V7a1.5 1.5 0 0 1 3 0v5m0-1.2a1.5 1.5 0 0 1 3 0V12m0-.4a1.5 1.5 0 0 1 3 0v3.2a6 6 0 0 1-6 6h-.7a6 6 0 0 1-4.9-2.6l-2.2-3.3a1.5 1.5 0 0 1 2.4-1.7l1.4 1.6"/><path d="M7 5.5a4.5 4.5 0 0 1 8 0"/></symbol>
+  <symbol id="i-switch" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="6.5" rx="3.25"/><circle cx="16.8" cy="7.75" r="1.6"/><rect x="3" y="13" width="18" height="6.5" rx="3.25"/><circle cx="7.2" cy="16.25" r="1.6"/></symbol>
+  <symbol id="i-leaf" viewBox="0 0 24 24"><path d="M5 19C5 11 10 6 19 5c-1 9-6 14-14 14z"/><path d="M5 19l7-7"/></symbol>
+</svg>
+
+<main>
+<h1>Switcher — оновлений онбординг: А і Б з кольором</h1>
+<p class="lead muted">Друга версія. Варіант В прибрано. А і Б — кожен у двох рівнях кольоровості: <b>стриманий</b> і <b>сміливий</b>.
+Колір — лише справжні кольори перемикачів (<code>SwitchTone</code>): небо, корал, бурштин, м'ята, бузок. Без фіолетової палітри,
+анімацій по колу, нахилених «чипів» та іскорок. Кожен ряд показано у світлій і темній темі (темна — нижче світлої).</p>
+<div class="toolbar"><a href="#now">Зараз</a><a href="#a1">А · стриманий</a><a href="#a2">А · сміливий</a><a href="#b1">Б · стриманий</a><a href="#b2">Б · сміливий</a><a href="#sum">Коротко</a></div>
+
+<!-- ============ ЗАРАЗ ============ -->
+<h2 id="now">Зараз (для порівняння)</h2>
+<p class="lead">Власна фіолетова палітра, насичена жовта заливка на всю ілюстрацію, наджирний розширений заголовок, нахилені «чипи»,
+іскорки, анімації по колу. Про нагадування — ні слова.</p>
+<div class="row" data-themed>
+  <figure class="ph"><div class="phone old"><div class="screen">
+    <div class="sb"><span>9:41</span><i></i></div>
+    <div class="top">Пропустити</div>
+    <div class="art">
+      <div class="chip" style="left:24px;top:40px;transform:rotate(-8deg)">Полила квіти</div>
+      <div class="chip" style="right:24px;top:96px;transform:rotate(6deg)">Двері зачинені</div>
+      <div class="chip" style="left:90px;bottom:44px;transform:rotate(4deg)">Праска вимкнена</div>
+      <div class="spark" style="right:28px;top:190px">✦</div><div class="spark" style="left:26px;bottom:120px;font-size:22px">✦</div>
+      <div class="big"><i></i></div>
+    </div>
+    <div class="txt"><h1>Клац — і спокій</h1><p>Вимкнула праску? Зачинила двері? Перемкніть — і більше не сумнівайтеся.</p></div>
+    <div class="bottom"><div class="dots"><i class="cur"></i><i></i><i></i></div><div class="arrow">→</div></div>
+  </div></div><figcaption>Сторінка 1 з 3 (нинішня)</figcaption></figure>
+</div>
+
+<!-- ============ А ============ -->
+<h2 id="a">А · Три сторінки</h2>
+<p class="lead">Гортання, «Пропустити», «Далі» → «Почати». Перемикання + історія → нагадування й повтори → кнопки в сповіщенні +
+примітка про дозвіл. У кожної сторінки свій колір перемикача з ілюстрації: 1 — небо («Двері зачинені»), 2 — корал («Газ горить»),
+3 — бурштин (колір значка застосунку). Ілюстрації нерухомі.</p>
+
+<h3 id="a1">А · стриманий</h3>
+<p class="lead muted">Тло сторінки нейтральне (<code>Theme.background</code>), колір — у ілюстрації: блідий тон сторінки як тло, увімкнені
+кольорові картки, кольорові кружечки. Заголовок і пігулка — <code>ink</code>.</p>
+<div class="row" data-themed>
+  <figure class="ph"><div class="phone"><div class="screen">
+    <div class="sb"><span>9:41</span><i></i></div>
+    <div class="top">Пропустити</div>
+    <div class="art soft t-sky">
+      <div class="card on t-sky"><div class="bub" style="width:48px;height:48px;font-size:22px"><svg class="ic"><use href="#i-lock"/></svg></div>
+        <div class="tx"><div class="nm">Двері зачинені</div><div class="st">Увімкнено сьогодні о 08:15</div></div><div class="lamp on"><div></div></div></div>
+      <div class="panel">
+        <div class="caps">Сьогодні</div>
+        <div class="hrow"><span>Увімкнено</span><span>08:15</span></div>
+        <div class="hrow"><span>Вимкнено</span><span>07:40</span></div>
+        <div class="caps" style="margin-top:10px">Вчора</div>
+        <div class="hrow"><span>Увімкнено</span><span>22:10</span></div>
+      </div>
+    </div>
+    <div class="txt"><h1>Клац — і спокій</h1><p>Вимкнули праску? Зачинили двері? Перемкніть — і більше не сумнівайтеся. Кожне перемикання зберігається в історії з датою й часом.</p></div>
+    <div class="bottom"><div class="dots"><i class="cur"></i><i></i><i></i></div><div class="pill">Далі</div></div>
+  </div></div><figcaption>А1 · небо</figcaption></figure>
+
+  <figure class="ph"><div class="phone"><div class="screen">
+    <div class="sb"><span>9:41</span><i></i></div>
+    <div class="top">Пропустити</div>
+    <div class="art soft t-coral">
+      <div class="card on t-coral sm"><div class="bub" style="width:40px;height:40px;font-size:19px"><svg class="ic"><use href="#i-flame"/></svg></div>
+        <div class="tx"><div class="nm">Газ горить</div><div class="st">Увімкнено сьогодні о 18:30</div></div><div class="lamp on"><div></div></div></div>
+      <div class="panel">
+        <div class="caps" style="margin-bottom:4px">Нагадування</div>
+        <div class="rrow"><svg class="ic" style="font-size:17px;color:var(--deep);margin-top:2px"><use href="#i-bell"/></svg>
+          <div class="rt">Через 30&nbsp;хв, коли увімкнено · 2&nbsp;рази кожні 10&nbsp;хв</div></div>
+      </div>
+      <div class="nt"><div class="appi"><i></i></div><div><b>Газ горить</b><span>Увімкнено вже 30&nbsp;хв</span></div></div>
+    </div>
+    <div class="txt"><h1>Нагадаю, якщо забудете</h1><p>Через 30&nbsp;хв, якщо газ досі горить, чи щодня о 22:00, якщо двері ще не зачинені. Не перемкнете — нагадаю ще кілька разів.</p></div>
+    <div class="bottom"><div class="dots"><i></i><i class="cur"></i><i></i></div><div class="pill">Далі</div></div>
+  </div></div><figcaption>А2 · корал</figcaption></figure>
+
+  <figure class="ph"><div class="phone"><div class="screen">
+    <div class="sb"><span>9:41</span><i></i></div>
+    <div class="top">Пропустити</div>
+    <div class="art soft t-amber">
+      <div class="nt"><div class="appi"><i></i></div><div><b>Газ горить</b><span>Увімкнено вже 30&nbsp;хв</span></div><div class="finger"></div></div>
+      <div class="acts"><div>Перемкнути</div><div>Нагадати через 10&nbsp;хв</div></div>
+    </div>
+    <div class="txt"><h1>Перемикайте просто зі сповіщення</h1><p>Затисніть сповіщення — з'являться кнопки «Перемкнути» і «Нагадати через 10&nbsp;хв». Відкривати застосунок не треба.</p>
+      <p class="foot"><svg class="ic"><use href="#i-bell"/></svg><span>Коли ви збережете перше нагадування, Switcher спитає дозволу на сповіщення. Без нього нагадування не прийдуть.</span></p></div>
+    <div class="bottom"><div class="dots"><i></i><i></i><i class="cur"></i></div><div class="pill">Почати</div></div>
+  </div></div><figcaption>А3 · бурштин</figcaption></figure>
+</div>
+
+<h3 id="a2">А · сміливий</h3>
+<p class="lead muted">Уся сторінка в блідому тоні свого перемикача (у темній — приглушений тон навпіл з тлом), картки стоять прямо на
+ньому, ключові слова заголовка — темним відтінком кольору, крапки й пігулка «Далі» / «Почати» — кольором сторінки з темним текстом.
+Колір змінюється від сторінки до сторінки.</p>
+<div class="row" data-themed>
+  <figure class="ph"><div class="phone"><div class="screen soft t-sky">
+    <div class="sb"><span>9:41</span><i></i></div>
+    <div class="top">Пропустити</div>
+    <div class="art bare">
+      <div class="card on t-sky"><div class="bub" style="width:48px;height:48px;font-size:22px"><svg class="ic"><use href="#i-lock"/></svg></div>
+        <div class="tx"><div class="nm">Двері зачинені</div><div class="st">Увімкнено сьогодні о 08:15</div></div><div class="lamp on"><div></div></div></div>
+      <div class="panel">
+        <div class="caps">Сьогодні</div>
+        <div class="hrow"><span>Увімкнено</span><span>08:15</span></div>
+        <div class="hrow"><span>Вимкнено</span><span>07:40</span></div>
+        <div class="caps" style="margin-top:10px">Вчора</div>
+        <div class="hrow"><span>Увімкнено</span><span>22:10</span></div>
+      </div>
+    </div>
+    <div class="txt"><h1>Клац — і <span class="acc">спокій</span></h1><p>Вимкнули праску? Зачинили двері? Перемкніть — і більше не сумнівайтеся. Кожне перемикання зберігається в історії з датою й часом.</p></div>
+    <div class="bottom"><div class="dots tdots"><i class="cur"></i><i></i><i></i></div><div class="pill tpill">Далі</div></div>
+  </div></div><figcaption>А1 · небо</figcaption></figure>
+
+  <figure class="ph"><div class="phone"><div class="screen soft t-coral">
+    <div class="sb"><span>9:41</span><i></i></div>
+    <div class="top">Пропустити</div>
+    <div class="art bare">
+      <div class="card on t-coral sm"><div class="bub" style="width:40px;height:40px;font-size:19px"><svg class="ic"><use href="#i-flame"/></svg></div>
+        <div class="tx"><div class="nm">Газ горить</div><div class="st">Увімкнено сьогодні о 18:30</div></div><div class="lamp on"><div></div></div></div>
+      <div class="panel">
+        <div class="caps" style="margin-bottom:4px">Нагадування</div>
+        <div class="rrow"><svg class="ic" style="font-size:17px;color:var(--deep);margin-top:2px"><use href="#i-bell"/></svg>
+          <div class="rt">Через 30&nbsp;хв, коли увімкнено · 2&nbsp;рази кожні 10&nbsp;хв</div></div>
+      </div>
+      <div class="nt"><div class="appi"><i></i></div><div><b>Газ горить</b><span>Увімкнено вже 30&nbsp;хв</span></div></div>
+    </div>
+    <div class="txt"><h1><span class="acc">Нагадаю</span>, якщо забудете</h1><p>Через 30&nbsp;хв, якщо газ досі горить, чи щодня о 22:00, якщо двері ще не зачинені. Не перемкнете — нагадаю ще кілька разів.</p></div>
+    <div class="bottom"><div class="dots tdots"><i></i><i class="cur"></i><i></i></div><div class="pill tpill">Далі</div></div>
+  </div></div><figcaption>А2 · корал</figcaption></figure>
+
+  <figure class="ph"><div class="phone"><div class="screen soft t-amber">
+    <div class="sb"><span>9:41</span><i></i></div>
+    <div class="top">Пропустити</div>
+    <div class="art bare">
+      <div class="nt"><div class="appi"><i></i></div><div><b>Газ горить</b><span>Увімкнено вже 30&nbsp;хв</span></div><div class="finger"></div></div>
+      <div class="acts"><div class="first">Перемкнути</div><div>Нагадати через 10&nbsp;хв</div></div>
+    </div>
+    <div class="txt"><h1>Перемикайте просто <span class="acc">зі сповіщення</span></h1><p>Затисніть сповіщення — з'являться кнопки «Перемкнути» і «Нагадати через 10&nbsp;хв». Відкривати застосунок не треба.</p>
+      <p class="foot"><svg class="ic"><use href="#i-bell"/></svg><span>Коли ви збережете перше нагадування, Switcher спитає дозволу на сповіщення. Без нього нагадування не прийдуть.</span></p></div>
+    <div class="bottom"><div class="dots tdots"><i></i><i></i><i class="cur"></i></div><div class="pill tpill">Почати</div></div>
+  </div></div><figcaption>А3 · бурштин</figcaption></figure>
+</div>
+
+<h4>А · сміливий на найбільшому шрифті, iPhone SE (375×667): без ілюстрації, прокрутка, «Почати» внизу, тон сторінки лишається</h4>
+<div class="row" data-themed>
+  <figure class="ph"><div class="phone se ax"><div class="screen soft t-amber">
+    <div class="sb"><span>9:41</span><i></i></div>
+    <div class="top">Пропустити</div>
+    <div class="txt"><h1>Перемикайте просто <span class="acc">зі сповіщення</span></h1><p>Затисніть сповіщення — з'являться кнопки «Перемкнути» і «Нагадати через 10&nbsp;хв». Відкривати застосунок не треба.</p>
+      <p class="foot"><span>Коли ви збережете перше нагадування, Switcher спитає дозволу на сповіщення. Без нього нагадування не прийдуть.</span></p></div>
+    <div class="bottom"><div class="pill tpill">Почати</div></div>
+  </div></div><figcaption>А3, accessibility5: заголовок до accessibility3, решта до accessibility4 (прокрутіть)</figcaption></figure>
+</div>
+
+<!-- ============ Б ============ -->
+<h2 id="b">Б · Один екран «Що вміє Switcher»</h2>
+<p class="lead">Великий заголовок, чотири рядки «значок — заголовок — речення», примітка про дозвіл над єдиною кнопкою «Почати».
+Одне натискання до списку, без гортання.</p>
+
+<h3 id="b1">Б · стриманий</h3>
+<p class="lead muted">Тло нейтральне; колір — у кружечках: суцільний колір перемикача з темним значком (як вибрана комірка в «Значок»),
+у кожного рядка свій тон. Пігулка — <code>ink</code>.</p>
+<div class="row" data-themed>
+  <figure class="ph"><div class="phone"><div class="screen">
+    <div class="sb"><span>9:41</span><i></i></div>
+    <div class="wel">
+      <h1>Що вміє Switcher</h1>
+      <div class="feat t-amber"><div class="bub bubf"><svg class="ic"><use href="#i-switch"/></svg></div><div><b>Клац — і спокій</b><span>Перемкніть, коли вимкнули праску чи зачинили двері. Застосунок запише дату й час.</span></div></div>
+      <div class="feat t-sky"><div class="bub bubf"><svg class="ic"><use href="#i-clock"/></svg></div><div><b>Історія</b><span>Усі перемикання по днях — на екрані перемикача.</span></div></div>
+      <div class="feat t-coral"><div class="bub bubf"><svg class="ic"><use href="#i-bell"/></svg></div><div><b>Нагадаю, якщо забудете</b><span>Через 30&nbsp;хв чи щодня о 22:00. Не перемкнете — нагадаю ще кілька разів.</span></div></div>
+      <div class="feat t-mint"><div class="bub bubf"><svg class="ic"><use href="#i-hand"/></svg></div><div><b>Кнопки в сповіщенні</b><span>Затисніть сповіщення — з'являться «Перемкнути» і «Нагадати через 10&nbsp;хв».</span></div></div>
+    </div>
+    <div class="wfoot"><svg class="ic"><use href="#i-bell"/></svg><span>Коли ви збережете перше нагадування, Switcher спитає дозволу на сповіщення. Без нього нагадування не прийдуть.</span></div>
+    <div class="bottom"><div class="pill">Почати</div></div>
+  </div></div><figcaption>Б · стриманий</figcaption></figure>
+</div>
+
+<h3 id="b2">Б · сміливий</h3>
+<p class="lead muted">Над заголовком — «вітрина»: дві увімкнені кольорові картки на блідому бурштиновому тлі (як у списку, без нахилу й руху).
+«Switcher» у заголовку — темним бурштином, кружечки суцільного кольору, пігулка «Почати» — бурштинова з темним текстом.</p>
+<div class="row" data-themed>
+  <figure class="ph"><div class="phone"><div class="screen">
+    <div class="sb"><span>9:41</span><i></i></div>
+    <div class="hero soft t-amber">
+      <div class="card on t-mint sm"><div class="bub" style="width:40px;height:40px;font-size:19px"><svg class="ic"><use href="#i-leaf"/></svg></div>
+        <div class="tx"><div class="nm">Квіти политі</div><div class="st">Увімкнено сьогодні о 08:15</div></div><div class="lamp on"><div></div></div></div>
+      <div class="card on t-sky sm"><div class="bub" style="width:40px;height:40px;font-size:19px"><svg class="ic"><use href="#i-lock"/></svg></div>
+        <div class="tx"><div class="nm">Двері зачинені</div><div class="st">Увімкнено сьогодні о 09:02</div></div><div class="lamp on"><div></div></div></div>
+    </div>
+    <div class="wel t-amber">
+      <h1>Що вміє <span class="acc">Switcher</span></h1>
+      <div class="feat t-amber"><div class="bub bubf"><svg class="ic"><use href="#i-switch"/></svg></div><div><b>Клац — і спокій</b><span>Перемкніть, коли вимкнули праску чи зачинили двері. Застосунок запише дату й час.</span></div></div>
+      <div class="feat t-sky"><div class="bub bubf"><svg class="ic"><use href="#i-clock"/></svg></div><div><b>Історія</b><span>Усі перемикання по днях — на екрані перемикача.</span></div></div>
+      <div class="feat t-coral"><div class="bub bubf"><svg class="ic"><use href="#i-bell"/></svg></div><div><b>Нагадаю, якщо забудете</b><span>Через 30&nbsp;хв чи щодня о 22:00. Не перемкнете — нагадаю ще кілька разів.</span></div></div>
+      <div class="feat t-mint"><div class="bub bubf"><svg class="ic"><use href="#i-hand"/></svg></div><div><b>Кнопки в сповіщенні</b><span>Затисніть сповіщення — з'являться «Перемкнути» і «Нагадати через 10&nbsp;хв».</span></div></div>
+    </div>
+    <div class="wfoot"><svg class="ic"><use href="#i-bell"/></svg><span>Коли ви збережете перше нагадування, Switcher спитає дозволу на сповіщення. Без нього нагадування не прийдуть.</span></div>
+    <div class="bottom t-amber"><div class="pill tpill">Почати</div></div>
+  </div></div><figcaption>Б · сміливий</figcaption></figure>
+
+  <figure class="ph"><div class="phone se ax"><div class="screen">
+    <div class="sb"><span>9:41</span><i></i></div>
+    <div class="wel t-amber">
+      <h1>Що вміє <span class="acc">Switcher</span></h1>
+      <div class="feat"><div><b>Клац — і спокій</b><span>Перемкніть, коли вимкнули праску чи зачинили двері. Застосунок запише дату й час.</span></div></div>
+      <div class="feat"><div><b>Історія</b><span>Усі перемикання по днях — на екрані перемикача.</span></div></div>
+      <div class="feat"><div><b>Нагадаю, якщо забудете</b><span>Через 30&nbsp;хв чи щодня о 22:00. Не перемкнете — нагадаю ще кілька разів.</span></div></div>
+      <div class="feat"><div><b>Кнопки в сповіщенні</b><span>Затисніть сповіщення — з'являться «Перемкнути» і «Нагадати через 10&nbsp;хв».</span></div></div>
+    </div>
+    <div class="wfoot"><span>Коли ви збережете перше нагадування, Switcher спитає дозволу на сповіщення. Без нього нагадування не прийдуть.</span></div>
+    <div class="bottom t-amber"><div class="pill tpill">Почати</div></div>
+  </div></div><figcaption>Б · сміливий на SE, accessibility5 (обмежено accessibility4): без вітрини й кружечків, прокрутка, «Почати» внизу</figcaption></figure>
+</div>
+
+<h2 id="sum">Коротко</h2>
+<div class="pc">
+  <div><b>А · стриманий</b><ul><li>Колір лише в ілюстрації: блідий тон сторінки, кольорові картки й кружечки</li><li>Найближчий до решти застосунку</li><li>Код: середньо; новий колір — лише тло ілюстрації в темній темі</li></ul></div>
+  <div><b>А · сміливий</b><ul><li>Кожна сторінка — свій колір; пігулка й акцент у заголовку кольором сторінки</li><li>Найбарвистіший, але все ще без анімацій і насичених заливок</li><li>Код: середньо+; ті самі нові кольори для темної теми, текст заголовка з двох частин</li></ul></div>
+  <div><b>Б · стриманий</b><ul><li>Чотири кольорові кружечки на нейтральному тлі</li><li>Одне натискання, найпростіший для VoiceOver і великого шрифту</li><li>Код: мало–середньо, без нових кольорів</li></ul></div>
+  <div><b>Б · сміливий</b> (рекомендую)<ul><li>Вітрина з двох справжніх кольорових карток, бурштиновий акцент і пігулка</li><li>Перше враження — «так виглядає мій список», і все ще одне натискання</li><li>Код: мало–середньо; один новий колір (тло вітрини в темній темі)</li></ul></div>
+</div>
+</main>
+
+<script>
+// Копія кожного ряду в темній темі.
+document.querySelectorAll('[data-themed]').forEach(function (row) {
+  var label = document.createElement('h4');
+  label.textContent = 'Темна тема';
+  var dark = row.cloneNode(true);
+  dark.removeAttribute('data-themed');
+  dark.querySelectorAll('.phone').forEach(function (p) { p.setAttribute('data-theme', 'dark'); });
+  row.after(label, dark);
+});
+</script>
+</body>
+</html>
